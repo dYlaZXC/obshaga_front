@@ -1,26 +1,184 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* ── tokens ─────────────────────────────────────────────────────────── */
+@theme {
+  --font-sans: var(--font-onest), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-unbounded), var(--font-onest), sans-serif;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --color-paper: #f3efe6;
+  --color-paper-2: #ebe5d8;
+  --color-surface: #fffdf8;
+  --color-line: #e2dbcc;
+  --color-line-strong: #cfc6b3;
+  --color-ink: #1b1a16;
+  --color-ink-2: #45423b;
+  --color-muted: #7a746a;
+  --color-faint: #a49d90;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  /* semantic status colours: fg / tint */
+  --color-free: #1e8a5a;
+  --color-free-tint: #dcf0e4;
+  --color-booked: #3557d4;
+  --color-booked-tint: #e2e8fb;
+  --color-busy: #6f6a60; /* the normal state: quiet, so issues stand out */
+  --color-busy-tint: #e6e1d6;
+  /* validated with dataviz validator: leaving/debt separate by lightness for CVD */
+  --color-leaving: #e0a526;
+  --color-leaving-ink: #8f5a00; /* text on tint: the fill fails 3:1 as text */
+  --color-leaving-tint: #f8ebd2;
+  --color-debt: #c2361f;
+  --color-blocked: #8b867c;
+  --color-dirty: #7a5a17; /* housekeeping marker + text (≥4.5:1 on its tint) */
+  --color-dirty-tint: #f2e9d4;
+  --color-debt-tint: #f9e0da;
+
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 26px;
+
+  --shadow-card: 0 1px 0 rgb(27 26 22 / 0.04), 0 1px 2px rgb(27 26 22 / 0.06);
+  --shadow-float: 0 1px 0 rgb(27 26 22 / 0.05), 0 12px 32px -8px rgb(27 26 22 / 0.22), 0 4px 10px -4px rgb(27 26 22 / 0.12);
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --duration-fast: 140ms;
+  --duration-normal: 260ms;
+
+  --animate-shake: shake 0.42s ease;
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-12px); }
+    40% { transform: translateX(10px); }
+    60% { transform: translateX(-7px); }
+    80% { transform: translateX(4px); }
+  }
+
+  --animate-slide: slide 1s ease-in-out infinite;
+  @keyframes slide {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(300%); }
+  }
+
+  --animate-rise: rise var(--duration-normal) var(--ease-out-expo) both;
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* hover cards: a short scale-in from the side they point to */
+  --animate-pop: pop 160ms var(--ease-out-expo) both;
+  --animate-drift: drift 60s ease-in-out infinite alternate;
+  --animate-twinkle: twinkle 4s ease-in-out infinite alternate;
+  @keyframes drift {
+    from { transform: translateX(-24px); }
+    to { transform: translateX(48px); }
+  }
+  @keyframes twinkle {
+    from { opacity: 0.25; }
+    to { opacity: 0.9; }
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: scale(0.97) translateY(2px); }
+    to { opacity: 1; transform: none; }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* ── base ───────────────────────────────────────────────────────────── */
+@layer base {
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    -webkit-tap-highlight-color: transparent;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    font-family: var(--font-sans);
+    font-feature-settings: "ss01", "cv11";
+    /* paper grain — barely there, adds warmth to the flat background */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.1 0 0 0 0 0.09 0 0 0 0 0.07 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  ::selection { background: var(--color-ink); color: var(--color-paper); }
+  :focus-visible { outline: 2px solid var(--color-booked); outline-offset: 2px; border-radius: 6px; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+}
+
+@layer utilities {
+  .tnum { font-variant-numeric: tabular-nums; }
+  .display { font-family: var(--font-display); letter-spacing: -0.02em; }
+  .eyebrow {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+  .scrollbar-none { scrollbar-width: none; }
+  .scrollbar-none::-webkit-scrollbar { display: none; }
+  .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+}
+
+/* ── native <dialog> sheets: inert background + focus trap for free ─── */
+dialog.sheet {
+  margin: 0;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  overflow: visible;
+}
+/* A flex utility on <dialog> beats the browser's hidden state for a closed
+   dialog, leaving an invisible click-blocker: hide closed sheets explicitly. */
+dialog.sheet:not([open]) {
+  display: none;
+}
+dialog.sheet::backdrop {
+  background: rgb(27 26 22 / 0.28);
+  backdrop-filter: blur(2px);
+  transition: opacity var(--duration-normal) ease, overlay var(--duration-normal) allow-discrete, display var(--duration-normal) allow-discrete;
+  opacity: 0;
+}
+dialog.sheet[open]::backdrop { opacity: 1; }
+@starting-style { dialog.sheet[open]::backdrop { opacity: 0; } }
+
+dialog.sheet > .sheet-panel {
+  transition: transform var(--duration-normal) var(--ease-out-expo), opacity var(--duration-normal) ease;
+}
+dialog.sheet:not([open]) > .sheet-panel { opacity: 0; }
+/* phones: everything slides up; desktop: drawers slide in, modals pop */
+@starting-style {
+  dialog.sheet[open] > .sheet-panel { transform: translateY(40px); opacity: 0; }
+}
+@media (min-width: 768px) {
+  @starting-style {
+    dialog.sheet[open] > .sheet-panel.anim-side { transform: translateX(32px); opacity: 0; }
+    dialog.sheet[open] > .sheet-panel.anim-center { transform: scale(0.97) translateY(6px); opacity: 0; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+}
+
+/* ── landing: sections rise in as they scroll into view (where supported) ── */
+@keyframes reveal {
+  from { opacity: 0; transform: translateY(28px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fill-in {
+  from { opacity: 0.15; transform: scale(0.6); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 55%;
+    }
+  }
+  .fill-in { animation: fill-in 600ms var(--ease-out-expo) both; }
 }
