@@ -17,6 +17,7 @@ import { DATA_VERSION, seed } from "@/lib/mock/seed";
 import type { DormData, Role } from "@/lib/types";
 import { addBuildings, addProperty, type NewBuildingsInput, type NewPropertyInput } from "@/lib/domain/property-actions";
 import { updateResident, voidPayment, type ResidentEdit } from "@/lib/domain/corrections";
+import * as S from "@/lib/domain/structure-actions";
 import type { Scope } from "@/lib/domain/scope";
 import { createBuildings, createOrganization, createProperty, fetchSnapshot, postAction, type ApiResult } from "@/lib/live/api";
 import { applyPatch, type Patch } from "@/lib/live/patch";
@@ -80,6 +81,12 @@ interface DormState {
   updateResident: (i: ResidentEdit) => Promise<Result>;
   /** Cancel a payment entered by mistake (admin: today's only). */
   voidPayment: (i: { paymentId: string; reason: string }) => Promise<Result>;
+  /** Owner only: editing a property after it was created. */
+  updateProperty: (i: Parameters<typeof S.updateProperty>[1]) => Promise<Result>;
+  updateBuilding: (i: Parameters<typeof S.updateBuilding>[1]) => Promise<Result>;
+  deleteBuilding: (i: Parameters<typeof S.deleteBuilding>[1]) => Promise<Result>;
+  setBuildingPrices: (i: Parameters<typeof S.setBuildingPrices>[1]) => Promise<Result>;
+  setApartmentGender: (i: Parameters<typeof S.setApartmentGender>[1]) => Promise<Result>;
   /** Owner only: more buildings for an existing property. */
   addBuildings: (i: NewBuildingsInput) => Promise<Result>;
 }
@@ -207,6 +214,10 @@ export const useDorm = create<DormState>()(
         return { ok: true };
       };
 
+      /** Changes to the property itself: the owner's, never an admin's. */
+      const ownerAct = (name: string, body: unknown, local: (d: DormData) => DormData): Promise<Result> =>
+        get().role === "owner" ? act(name, body, local) : Promise.resolve({ ok: false, error: "Это может сделать только владелец" });
+
       return {
         data: null,
         live: LIVE_IDLE,
@@ -265,6 +276,11 @@ export const useDorm = create<DormState>()(
         endBlock: (id) => act("endBlock", { blockId: id }, (d) => A.endBlock(d, id, ctx())),
         setCleaning: (i) => act("setCleaning", i, (d) => A.setCleaning(d, i, ctx())),
         updateResident: (i) => act("updateResident", i, (d) => updateResident(d, i)),
+        updateProperty: (i) => ownerAct("updateProperty", i, (d) => S.updateProperty(d, i)),
+        updateBuilding: (i) => ownerAct("updateBuilding", i, (d) => S.updateBuilding(d, i)),
+        deleteBuilding: (i) => ownerAct("deleteBuilding", i, (d) => S.deleteBuilding(d, i)),
+        setBuildingPrices: (i) => ownerAct("setBuildingPrices", i, (d) => S.setBuildingPrices(d, i)),
+        setApartmentGender: (i) => ownerAct("setApartmentGender", i, (d) => S.setApartmentGender(d, i, ctx().today)),
         voidPayment: (i) => act("voidPayment", i, (d) => voidPayment(d, i, ctx(), get().role === "owner")),
         addProperty: async (i) => {
           if (get().role !== "owner") return { ok: false, error: "Добавлять объекты может только владелец" };

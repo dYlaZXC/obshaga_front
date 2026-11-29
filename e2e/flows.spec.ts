@@ -482,3 +482,21 @@ test("staff fix a resident's phone and cancel a payment entered by mistake", asy
   await expect(sheet.getByText("Отменённые · 1")).toBeVisible();
   await expect(sheet.getByText("Долг", { exact: true }).first()).toBeVisible();
 });
+
+test("owner edits the property: renames a building, changes a price, cannot remove a lived-in building", async ({ page }) => {
+  await unlock(page, "/board");
+  await page.getByRole("link", { name: /^Настройки объекта/ }).click();
+  await expect(page.getByRole("heading", { name: "Настройки объекта", level: 1 })).toBeVisible();
+
+  const first = page.locator("li").filter({ has: page.getByLabel("Адрес") }).first();
+  await first.getByLabel("Название").fill("Корпус А");
+  await first.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expect(page.getByText("Корпус «Корпус А» сохранён")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Нельзя удалить: В корпусе жили люди/ }).first()).toBeDisabled();
+
+  const price = page.getByLabel("Корпус А, 2-местная, цена");
+  await price.fill("61000");
+  await page.getByRole("button", { name: "Сохранить цены" }).click();
+  await expect(page.getByText("Корпус А: 2-местные — 61 000 ₸")).toBeVisible();
+  await expect(price).toHaveValue("61000");
+});

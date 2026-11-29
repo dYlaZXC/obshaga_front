@@ -1,5 +1,6 @@
 "use client";
 
+import { Settings2 } from "lucide-react";
 import Link from "next/link";
 import { useMemo } from "react";
 import { PageHeader } from "@/components/app/AppShell";
@@ -83,6 +84,7 @@ function PropertyBoard() {
       <PageHeader eyebrow={<BoardCrumb name={propertyName} />} title={title}>
         {role === "owner" && (
           <div className="flex shrink-0 gap-2">
+            <AddLink href="/properties/edit" label={`Настройки объекта «${propertyName}»: названия, цены, корпуса`} text="Настроить" icon={<Settings2 size={16} aria-hidden />} />
             <AddLink href="/properties/buildings/new" label={`Добавить корпус в «${propertyName}»`} text="Корпус" />
             {/* with one property there is no "Объекты" in the menu: this is the way to a second dorm */}
             {allowed.length <= 1 && <AddLink href="/properties/new" label="Добавить объект" text="Объект" />}

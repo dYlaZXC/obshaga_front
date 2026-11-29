@@ -86,7 +86,7 @@ interface Existing {
 }
 
 const NONE: Existing = { names: [], beds: 0 };
-const nameKey = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
+export const nameKey = (name: string): string => name.trim().replace(/\s+/g, " ").toLowerCase();
 
 /** The first problem with a set of new buildings and their prices; null when they can be created. */
 export function validateBuildings(buildings: readonly NewBuildingInput[], prices: Record<number, number>, existing: Existing = NONE): string | null {

@@ -12,6 +12,10 @@ import { BedPip } from "@/components/ui/BedPip";
 import { dateDay, money, relativeDay } from "@/lib/format";
 import { useUi } from "@/lib/store/ui-store";
 import type { BedView } from "@/lib/domain/selectors";
+import { Segmented } from "@/components/ui/Segmented";
+import { useDorm } from "@/lib/store/dorm-store";
+import { toast } from "@/lib/store/toast-store";
+import type { Gender } from "@/lib/types";
 
 export function ApartmentSheet({ apartmentId, onClose }: { apartmentId: string; onClose: () => void }) {
   const { idx } = useDormData();
@@ -27,6 +31,7 @@ export function ApartmentSheet({ apartmentId, onClose }: { apartmentId: string; 
       title={`Квартира ${first.apartment.number}`}
       subtitle={`${first.building.name} · подъезд ${first.apartment.entrance} · ${first.apartment.floor} этаж · ${first.apartment.gender === "f" ? "женская" : "мужская"} · свободно ${free} из ${beds.length}`}>
       <div className="grid gap-4">
+        <GenderSwitch apartmentId={apartmentId} gender={first.apartment.gender} />
         {rooms.map((room) => (
           <section key={room.id} className="overflow-hidden rounded-md border border-line">
             <header className="flex items-baseline justify-between bg-paper/60 px-4 py-2.5">
@@ -40,6 +45,20 @@ export function ApartmentSheet({ apartmentId, onClose }: { apartmentId: string; 
         ))}
       </div>
     </Sheet>
+  );
+}
+
+/** Owner only: men's or women's flat (refused while the other gender lives or is booked there). */
+function GenderSwitch({ apartmentId, gender }: { apartmentId: string; gender: Gender }) {
+  const isOwner = useDorm((s) => s.role === "owner");
+  if (!isOwner) return null;
+  const change = async (next: Gender) => {
+    const r = await useDorm.getState().setApartmentGender({ apartmentId, gender: next });
+    toast(r.ok ? `Квартира теперь ${next === "f" ? "женская" : "мужская"}` : r.error, r.ok ? "ok" : "error");
+  };
+  return (
+    <Segmented look="track" label="Кто живёт в квартире" value={gender} onChange={(v) => void change(v)}
+      options={[{ value: "m", label: "Мужская" }, { value: "f", label: "Женская" }]} />
   );
 }
 
