@@ -1,11 +1,12 @@
 "use client";
 
 /**
- * Who is signed in. The tokens live in httpOnly cookies set by
- * /api/auth/* (see src/lib/server/auth.ts); the browser only learns the user.
+ * Who is signed in. The browser signs in with Django directly and keeps its
+ * tokens (see src/lib/live/django.ts).
  */
 import { create } from "zustand";
 import type { SessionUser } from "@/lib/auth-types";
+import { currentUser, signInWithPassword, signOutEverywhere } from "@/lib/live/django";
 
 type Status = "checking" | "signed-in" | "signed-out";
 
@@ -19,37 +20,22 @@ interface SessionState {
   signOut: () => Promise<void>;
 }
 
-const OFFLINE = "Нет связи с сервером. Проверьте интернет и попробуйте ещё раз";
-
 export const useSession = create<SessionState>()((set) => ({
   status: "checking",
   user: null,
   check: async () => {
-    try {
-      const r = await fetch("/api/auth/me", { cache: "no-store" });
-      const data = r.ok ? await r.json() : null;
-      set(data?.user ? { status: "signed-in", user: data.user } : { status: "signed-out", user: null });
-    } catch {
-      set({ status: "signed-out", user: null });
-    }
+    const user = await currentUser();
+    // offline: show sign-in; the refresh token is kept, so a reload later resumes the session
+    set(user && user !== "offline" ? { status: "signed-in", user } : { status: "signed-out", user: null });
   },
   signIn: async (email, password) => {
-    try {
-      const r = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
-      const data = await r.json().catch(() => null);
-      if (!r.ok || !data?.user) return data?.error ?? "Не удалось войти";
-      set({ status: "signed-in", user: data.user });
-      return null;
-    } catch {
-      return OFFLINE;
-    }
+    const r = await signInWithPassword(email, password);
+    if (!r.ok) return r.error;
+    set({ status: "signed-in", user: r.user });
+    return null;
   },
   signOut: async () => {
-    await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
+    await signOutEverywhere();
     set({ status: "signed-out", user: null });
   },
 }));

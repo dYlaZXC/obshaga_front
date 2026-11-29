@@ -40,9 +40,8 @@ src/
 - On a move, the advance carries over to the new bed. The new bed charges its own price from the move date.
 - Bed statuses are layered: occupancy (free / booked / busy / leaving / blocked) is the fill; debt and cleaning are separate markers. Every save re-checks the whole period for overlaps. Full status dictionary and the board spec: [docs/shahmatka.md](docs/shahmatka.md).
 
-## Swapping to Django
+## Django
 
-Every mutation goes through methods of `useDorm` (`src/lib/store/dorm-store.ts`).
-They will become API calls (TanStack Query + invalidation), with the same method signatures for the screens.
-The rules in `lib/domain` are re-implemented in the Django service layer, and the tests in `*.test.ts` serve as the specification.
-The demo PIN will be replaced by Django session login (httpOnly cookie).
+Signed in, the app talks to Django (`experimental_admin_back`, app `dorms`) straight from the browser: `https://exp-admin.smartalmaty.kz` in production, `http://127.0.0.1:8000` in development, or `NEXT_PUBLIC_DJANGO_API_URL`.
+Every mutation still goes through `useDorm` (`src/lib/store/dorm-store.ts`): the rule runs locally first, then on the server, and the server's patch is applied.
+The rules in `lib/domain` are mirrored in `dorms/{domain,actions}.py`; change both together. Sign-in and tokens: [docs/auth.md](docs/auth.md).

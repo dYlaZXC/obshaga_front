@@ -24,5 +24,7 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     reuseExistingServer: true,
     timeout: 120_000,
+    // a host that does not exist: e2e fakes Django in the browser and must never reach a real one
+    env: { NEXT_PUBLIC_DJANGO_API_URL: "http://django.e2e.test" },
   },
 });

@@ -1,9 +1,10 @@
 /**
- * The browser side of the Django dorms API, through the Next proxy
- * /api/dorms/* (src/app/api/dorms/[...path]/route.ts), which adds the session.
+ * The Django dorms API (/api/v1/dorms/*), called from the browser as the
+ * signed-in user (src/lib/live/django.ts adds and renews the token).
  */
 import type { NewBuildingInput, NewBuildingsInput, NewPropertyInput } from "@/lib/domain/property-actions";
 import type { DormData, ISODate, Role } from "@/lib/types";
+import { authFetch } from "./django";
 import type { Patch } from "./patch";
 
 export interface Snapshot {
@@ -16,6 +17,7 @@ export interface Snapshot {
 
 export type ApiResult<T> = { ok: true; value: T } | { ok: false; error: string; isSignedOut?: boolean };
 
+const SESSION_ENDED = "Сессия закончилась — войдите снова";
 const OFFLINE = "Нет связи с сервером. Проверьте интернет и попробуйте ещё раз";
 
 /** DRF answers {"error": "..."} or {"field": ["..."]}; the first message is enough for a toast. */
@@ -34,21 +36,18 @@ export function firstError(body: unknown): string | null {
   return null;
 }
 
+/** Only these paths exist; anything else is a programming error, refused before it leaves the browser. */
+const ROUTES: RegExp[] = [/^snapshot$/, /^organizations$/, /^properties$/, /^properties\/[\w-]{1,40}\/buildings$/, /^actions\/[a-zA-Z]{1,40}$/];
+
 async function call<T>(path: string, body?: unknown): Promise<ApiResult<T>> {
-  let r: Response;
-  try {
-    r = await fetch(`/api/dorms/${path}`, {
-      method: body === undefined ? "GET" : "POST",
-      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      cache: "no-store",
-    });
-  } catch {
-    return { ok: false, error: OFFLINE };
-  }
+  if (!ROUTES.some((r) => r.test(path))) return { ok: false, error: "Неизвестный адрес API" };
+  const r = await authFetch(`/api/v1/dorms/${path}/`, body === undefined ? { method: "GET" } : { method: "POST", body: JSON.stringify(body) });
+  if (!r) return { ok: false, error: OFFLINE };
   const data: unknown = await r.json().catch(() => null);
   if (r.ok && data !== null) return { ok: true, value: data as T };
-  return { ok: false, error: firstError(data) ?? "Не удалось сохранить", isSignedOut: r.status === 401 };
+  if (r.status >= 500) return { ok: false, error: "Сервер недоступен. Попробуйте ещё раз" };
+  if (r.status === 401) return { ok: false, error: SESSION_ENDED, isSignedOut: true };
+  return { ok: false, error: firstError(data) ?? "Не удалось сохранить" };
 }
 
 export const fetchSnapshot = () => call<Snapshot>("snapshot");

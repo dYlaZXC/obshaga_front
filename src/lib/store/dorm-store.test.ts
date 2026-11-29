@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { apiBase, forgetTokens, signInWithPassword } from "@/lib/live/django";
+import { DJANGO_LOGIN, stubLocalStorage } from "@/lib/live/test-env";
 import { useDorm } from "./dorm-store";
 import { useSession } from "./session-store";
 import { useToasts } from "./toast-store";
@@ -71,20 +73,27 @@ describe("dorm store (signed in)", () => {
   beforeEach(async () => {
     fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
+    stubLocalStorage();
+    fetchMock.mockResolvedValueOnce(json(200, DJANGO_LOGIN));
+    await signInWithPassword("owner@example.com", "pw");
+    fetchMock.mockClear();
     const demo = useDorm.getState().data!;
     useDorm.setState({ unlockedUntil: 0, role: "admin" });
     useDorm.getState().dropLive();
     fetchMock.mockResolvedValueOnce(json(200, { today: "2026-11-29", user: { name: "А" }, organization: { id: 1, name: "ТОО" }, role: "owner", data: demo }));
     await useDorm.getState().loadLive();
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    forgetTokens();
+    vi.unstubAllGlobals();
+  });
 
   it("loads the snapshot and takes the role from the server", () => {
     const s = useDorm.getState();
     expect(s.live.status).toBe("ready");
     expect(s.live.organization?.name).toBe("ТОО");
     expect(s.role).toBe("owner");
-    expect(fetchMock).toHaveBeenCalledWith("/api/dorms/snapshot", expect.objectContaining({ method: "GET" }));
+    expect(fetchMock).toHaveBeenCalledWith(`${apiBase()}/api/v1/dorms/snapshot/`, expect.objectContaining({ method: "GET" }));
   });
 
   it("refuses locally without calling the server when a rule fails", async () => {
@@ -101,7 +110,7 @@ describe("dorm store (signed in)", () => {
 
     expect(await useDorm.getState().acceptPayment({ stayId: stay.id, amount: 1000, method: "kaspi", note: null })).toEqual({ ok: true });
     const [url, init] = fetchMock.mock.calls[1];
-    expect(url).toBe("/api/dorms/actions/acceptPayment");
+    expect(url).toBe(`${apiBase()}/api/v1/dorms/actions/acceptPayment/`);
     expect(JSON.parse(init.body)).toEqual({ stayId: stay.id, amount: 1000, method: "kaspi", note: null });
     expect(useDorm.getState().live.data!.payments.at(-1)).toEqual(payment);
     expect(useDorm.getState().data).toBe(demoBefore);
@@ -113,7 +122,9 @@ describe("dorm store (signed in)", () => {
     expect(await useDorm.getState().extendStay({ stayId: stay.id, checkOut: null })).toEqual({ ok: false, error: "Место занято: Касымов Р., без срока" });
 
     useSession.setState({ status: "signed-in", user: { id: 1, email: "a@b.kz", name: "А" } });
-    fetchMock.mockResolvedValueOnce(json(401, { error: "Сессия закончилась — войдите снова" }));
+    // the access token is refused, and so is the refresh token: the session is over
+    fetchMock.mockResolvedValueOnce(json(401, { detail: "Given token not valid" }));
+    fetchMock.mockResolvedValueOnce(json(401, { detail: "Token is invalid or expired" }));
     expect(await useDorm.getState().cancelBooking(useDorm.getState().live.data!.bookings[0].id)).toEqual({ ok: false, error: "Сессия закончилась — войдите снова" });
     expect(useSession.getState().status).toBe("signed-out");
   });
@@ -147,6 +158,10 @@ describe("adding buildings", () => {
   it("signed in: checks locally, posts to the property, then reloads", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
+    stubLocalStorage();
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(DJANGO_LOGIN)));
+    await signInWithPassword("owner@example.com", "pw");
+    fetchMock.mockClear();
     const demo = useDorm.getState().data!;
     const snapshot = { today: "2026-11-29", user: { name: "А" }, organization: { id: 1, name: "ТОО" }, role: "owner", data: demo };
     useDorm.setState({ unlockedUntil: 0 });
@@ -163,7 +178,7 @@ describe("adding buildings", () => {
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ buildings: [{ id: 9 }] }), { status: 201 }));
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(snapshot)));
     expect(await useDorm.getState().addBuildings({ propertyId, buildings: [building], prices: { 2: 50000 } })).toEqual({ ok: true });
-    expect(fetchMock.mock.calls[1][0]).toBe(`/api/dorms/properties/${propertyId}/buildings`);
+    expect(fetchMock.mock.calls[1][0]).toBe(`${apiBase()}/api/v1/dorms/properties/${propertyId}/buildings/`);
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ buildings: [expect.objectContaining({ name: "Корпус 9", first_floor: 2 })], prices: { 2: 50000 } });
   });
 });

@@ -3,7 +3,7 @@ import { unlock } from "./helpers";
 import { fakeBackend, signIn, smallDorm } from "./live";
 
 test("sign-in: a wrong password is refused, a newcomer starts an organization, «Выйти» signs out", async ({ page }) => {
-  // the backend is faked at the browser's edge: the app's own /api/auth/* and /api/dorms/* routes
+  // Django is faked in the browser: the app calls /api/v1/common/auth/* and /api/v1/dorms/* directly
   await fakeBackend(page, { organization: null, data: null });
 
   await page.goto("/home");

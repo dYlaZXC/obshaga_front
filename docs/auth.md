@@ -4,25 +4,29 @@
 
 ## Как устроено
 
+Браузер ходит в Django напрямую: в `https://exp-admin.smartalmaty.kz` (в разработке — `http://127.0.0.1:8000`, или адрес из `NEXT_PUBLIC_DJANGO_API_URL`).
+
 ```
-браузер ──POST /api/auth/login──▶ Next (route handler) ──POST /api/v1/common/auth/login/──▶ Django
-        ◀── { user } + httpOnly cookies ──                ◀── { user, access, refresh } ──
+браузер ──POST /api/v1/common/auth/login/──────────▶ Django
+        ◀── { user, access, refresh } ──
+        ──GET  /api/v1/dorms/snapshot/  (Bearer access)──▶
+        ──POST /api/v1/common/auth/token/refresh/ ──▶  когда access истёк
 ```
 
-- **Токены не попадают в JavaScript.** Next кладёт JWT в cookies `dorm_access` (15 мин) и `dorm_refresh` (7 дней) с флагами `HttpOnly` и `SameSite=Lax`, в продакшене ещё `Secure`. В ответ браузеру уходит только пользователь.
-- **`GET /api/auth/me`** проверяет сессию при открытии приложения. Просроченный `access` он тихо обновляет по `refresh`.
-- **`POST /api/auth/logout`** стирает cookies.
-- **Ошибка входа всегда одна.** «Нет такого email» и «неверный пароль» выглядят одинаково: «Неверный email или пароль». Так форму нельзя использовать, чтобы выяснить, чьи email зарегистрированы. Неактивированная учётная запись получает своё сообщение.
-- **Ограничение попыток.** Не больше 20 попыток с одного IP и 8 на один email за 15 минут, потом ответ 429. Счётчик хранится в памяти процесса: если серверов несколько, нужен общий счётчик (Redis) или лимит на прокси.
-- **Запросы с чужого сайта** (`Origin` не совпадает с адресом приложения) отклоняются.
+Почему не через сервер Next: Django открыт только для Казахстана, а серверы Vercel за границей до него не достают. Браузеры пользователей — в Казахстане.
 
-Код: `src/lib/server/auth.ts`, `src/app/api/auth/*`, тесты — `src/lib/server/auth.test.ts`.
+- **Токены.** `access` (15 мин) живёт только в памяти вкладки, `refresh` (7 дней) — в localStorage (`dorm.refresh`). Истёкший `access` обновляется сам, запрос повторяется; параллельные запросы делят одно обновление. Если Django отказал в `refresh`, сессия заканчивается и открывается экран входа; если просто нет связи — `refresh` сохраняется.
+- **Ошибка входа одна** на экране: «Нет такого email» и «неверный пароль» выглядят одинаково. (Сам Django отвечает на них разными кодами — это видно в DevTools.)
+- **CORS.** Адрес сайта должен быть в `CORS_ALLOWED_ORIGINS` в `mchs_back/settings.py` (сейчас `https://obshaga.vercel.app` и `http://localhost:3000`).
+- **Ограничения.** `refresh` в localStorage доступен скрипту на странице, поэтому XSS на сайте = угон сессии: не вставляйте чужой HTML, добавьте CSP. Ограничения числа попыток входа сейчас нет — его нужно включить в Django (DRF throttling на `LoginView`).
+
+Код: `src/lib/live/django.ts` (вход, токены, `authFetch`), `src/lib/auth.ts` (проверка формы, сообщения), `src/lib/store/session-store.ts`.
 
 ## Настройка
 
 | Переменная | Что это | По умолчанию |
 |---|---|---|
-| `DJANGO_API_URL` | Адрес Django для запросов с сервера Next | `http://127.0.0.1:8000` в разработке; в продакшене обязательна |
+| `NEXT_PUBLIC_DJANGO_API_URL` | Адрес Django для браузера. Встраивается в сборку: после изменения нужен новый деплой | `https://exp-admin.smartalmaty.kz` в продакшене, `http://127.0.0.1:8000` в разработке |
 
 ## Демо и настоящие данные
 
@@ -33,8 +37,8 @@
 После входа по паролю все данные идут из Django (приложение `dorms`):
 
 ```
-браузер ──GET  /api/dorms/snapshot──────────▶ Next ──GET  /api/v1/dorms/snapshot/──────────▶ Django
-        ──POST /api/dorms/actions/<имя>─────▶      ──POST /api/v1/dorms/actions/<имя>/─────▶ (Bearer из cookie)
+браузер ──GET  /api/v1/dorms/snapshot/──────────▶ Django
+        ──POST /api/v1/dorms/actions/<имя>/─────▶ (Bearer)
         ◀── патч: что создано / изменено / удалено ──
 ```
 
@@ -42,8 +46,8 @@
 - **Действия.** Заселение, бронь, оплата, продление, переселение, выселение, сообщения, блокировка, уборка. Правило сначала проверяется в браузере (мгновенная ошибка), потом на сервере, в транзакции с блокировкой места: две брони на одно место в одни даты невозможны. Сервер отвечает патчем, браузер применяет его без перезагрузки.
 - **Обновление.** Если вкладка была скрыта больше минуты, данные тихо загружаются заново (изменения других администраторов).
 - **Первый вход.** У пользователя без организации приложение просит её название и делает его владельцем, затем предлагает добавить первый объект.
-- **Прокси пропускает только** `snapshot`, `organizations`, `properties` и `actions/<имя>`; остальные пути — 404.
+- **Клиент обращается только к** `snapshot`, `organizations`, `properties`, `properties/<id>/buildings` и `actions/<имя>`.
 
-Код: `src/app/api/dorms/[...path]/route.ts`, `src/lib/server/django-session.ts`, `src/lib/live/*`, `src/lib/store/dorm-store.ts`, `src/components/app/AppFrame.tsx`. На бэкенде: `dorms/{domain,actions,snapshot,views}.py` — те же правила, что в `src/lib/domain/*`; меняйте оба места вместе.
+Код: `src/lib/live/*`, `src/lib/store/dorm-store.ts`, `src/components/app/AppFrame.tsx`. На бэкенде: `dorms/{domain,actions,snapshot,views}.py` — те же правила, что в `src/lib/domain/*`; меняйте оба места вместе.
 
 **Сообщения в WhatsApp пока не отправляются**: они сохраняются в чате жильца, но интеграции с WhatsApp ещё нет.

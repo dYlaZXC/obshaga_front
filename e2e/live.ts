@@ -1,8 +1,8 @@
 import type { Page, Route } from "@playwright/test";
 
 /**
- * A signed-in session with a fake Django behind the app's own /api/auth/* and
- * /api/dorms/* routes. Dates are relative to today, like the real data.
+ * A signed-in session with a fake Django in the browser. Dates are relative
+ * to today, like the real data.
  */
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const monthsAgo = (n: number) => {
@@ -37,40 +37,65 @@ export interface LiveServer {
   actions: { name: string; body: unknown }[];
 }
 
+/** Like Django with django-cors-headers: CORS headers on every answer, preflights answered. */
+function cors(route: Route) {
+  const origin = route.request().headers().origin ?? "*";
+  return {
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Credentials": "true",
+    "Access-Control-Allow-Headers": "authorization, content-type, accept",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  };
+}
+
+function reply(route: Route, json: unknown, status = 200) {
+  if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors(route) });
+  return route.fulfill({ status, json, headers: cors(route) });
+}
+
+const body = (route: Route) => (route.request().method() === "OPTIONS" ? {} : (route.request().postDataJSON() as Record<string, unknown>));
+
+/**
+ * A fake Django (experimental_admin_back) behind the URLs the browser calls
+ * directly: /api/v1/common/auth/* and /api/v1/dorms/*. Anything else under
+ * /api/v1 is refused, so a test can never reach a real backend.
+ */
 export async function fakeBackend(page: Page, opts: { organization: Organization; data: ReturnType<typeof smallDorm> | null }): Promise<LiveServer> {
-  let isSignedIn = false;
   let { organization, data } = opts;
   const server: LiveServer = { actions: [] };
-  const user = { id: 1, email: "owner@example.com", name: "Айгерим Садыкова" };
+  const user = { id: 1, email: "owner@example.com", first_name: "Айгерим", last_name: "Садыкова" };
+  const isAuthorized = (route: Route) => route.request().headers().authorization === "Bearer access-1";
 
-  await page.route("**/api/auth/me", (r) => r.fulfill(isSignedIn ? { json: { user } } : { status: 401, json: { user: null } }));
-  await page.route("**/api/auth/login", async (r) => {
-    const body = r.request().postDataJSON() as { email: string; password: string };
-    if (body.password !== "right-password") return r.fulfill({ status: 401, json: { error: "Неверный email или пароль" } });
-    isSignedIn = true;
-    return r.fulfill({ json: { user } });
+  // registered first = lowest priority: the catch-all
+  await page.route("**/api/v1/**", (r) => reply(r, { detail: "Not found (e2e)" }, 404));
+  await page.route("**/api/v1/common/auth/login/", (r) => {
+    const b = body(r);
+    if (r.request().method() !== "OPTIONS" && b.password !== "right-password") return reply(r, { error: "Неверный email или пароль." }, 401);
+    return reply(r, { user, access: "access-1", refresh: "refresh-1" });
   });
-  await page.route("**/api/auth/logout", (r) => {
-    isSignedIn = false;
-    return r.fulfill({ status: 204 });
-  });
-  await page.route("**/api/dorms/snapshot", (r) =>
-    r.fulfill({ json: { today: iso(new Date()), user: { name: user.name }, organization, role: organization ? "owner" : null, data: organization ? data : null } }));
-  await page.route("**/api/dorms/organizations", (r: Route) => {
-    const { name } = r.request().postDataJSON() as { name: string };
+  await page.route("**/api/v1/common/auth/token/refresh/", (r) =>
+    reply(r, body(r).refresh === "refresh-1" || r.request().method() === "OPTIONS" ? { access: "access-1" } : { detail: "Token is invalid" }, body(r).refresh === "refresh-1" || r.request().method() === "OPTIONS" ? 200 : 401));
+  await page.route("**/api/v1/common/auth/me/", (r) => (r.request().method() === "OPTIONS" || isAuthorized(r) ? reply(r, user) : reply(r, { detail: "no" }, 401)));
+  await page.route("**/api/v1/common/auth/logout/", (r) => reply(r, { message: "Вы вышли из системы." }));
+  await page.route("**/api/v1/dorms/snapshot/", (r) =>
+    reply(r, { today: iso(new Date()), user: { name: "Айгерим Садыкова" }, organization, role: organization ? "owner" : null, data: organization ? data : null }));
+  await page.route("**/api/v1/dorms/organizations/", (r) => {
+    if (r.request().method() === "OPTIONS") return reply(r, {});
+    const { name } = body(r) as { name: string };
     organization = { id: 1, name };
     data = data ?? { ...smallDorm(), properties: [], buildings: [], apartments: [], rooms: [], beds: [], residents: [], stays: [] };
-    return r.fulfill({ status: 201, json: organization });
+    return reply(r, organization, 201);
   });
-  await page.route("**/api/dorms/actions/*", (r: Route) => {
-    const name = r.request().url().split("/").at(-1)!;
-    const body = r.request().postDataJSON() as Record<string, unknown>;
-    server.actions.push({ name, body });
+  await page.route("**/api/v1/dorms/actions/*/", (r) => {
+    if (r.request().method() === "OPTIONS") return reply(r, {});
+    const name = r.request().url().split("/").at(-2)!;
+    const b = body(r);
+    server.actions.push({ name, body: b });
     if (name === "acceptPayment") {
-      const payment = { id: `p-${server.actions.length}`, stayId: body.stayId, residentId: "r-1", amount: body.amount, method: body.method, kind: "payment", date: iso(new Date()), note: null };
-      return r.fulfill({ json: { upsert: { payments: [payment] }, remove: {} } });
+      const payment = { id: `p-${server.actions.length}`, stayId: b.stayId, residentId: "r-1", amount: b.amount, method: b.method, kind: "payment", date: iso(new Date()), note: null };
+      return reply(r, { upsert: { payments: [payment] }, remove: {} });
     }
-    return r.fulfill({ status: 400, json: { error: "Не поддерживается в тесте" } });
+    return reply(r, { error: "Не поддерживается в тесте" }, 400);
   });
   return server;
 }
