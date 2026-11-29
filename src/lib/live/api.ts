@@ -37,12 +37,18 @@ export function firstError(body: unknown): string | null {
 }
 
 /** Only these paths exist; anything else is a programming error, refused before it leaves the browser. */
-const ROUTES: RegExp[] = [/^snapshot$/, /^organizations$/, /^properties$/, /^properties\/[\w-]{1,40}\/buildings$/, /^actions\/[a-zA-Z]{1,40}$/];
+const ROUTES: RegExp[] = [
+  /^snapshot$/, /^organizations$/, /^properties$/, /^properties\/[\w-]{1,40}\/buildings$/, /^actions\/[a-zA-Z]{1,40}$/,
+  /^staff$/, /^staff\/\d{1,10}$/, /^staff\/\d{1,10}\/password$/,
+];
 
-async function call<T>(path: string, body?: unknown): Promise<ApiResult<T>> {
+type Method = "GET" | "POST" | "PATCH" | "DELETE";
+
+async function call<T>(path: string, body?: unknown, method: Method = body === undefined ? "GET" : "POST"): Promise<ApiResult<T>> {
   if (!ROUTES.some((r) => r.test(path))) return { ok: false, error: "Неизвестный адрес API" };
-  const r = await authFetch(`/api/v1/dorms/${path}/`, body === undefined ? { method: "GET" } : { method: "POST", body: JSON.stringify(body) });
+  const r = await authFetch(`/api/v1/dorms/${path}/`, { method, body: body === undefined ? undefined : JSON.stringify(body) });
   if (!r) return { ok: false, error: OFFLINE };
+  if (r.status === 204) return { ok: true, value: null as T };
   const data: unknown = await r.json().catch(() => null);
   if (r.ok && data !== null) return { ok: true, value: data as T };
   if (r.status >= 500) return { ok: false, error: "Сервер недоступен. Попробуйте ещё раз" };
@@ -83,3 +89,35 @@ export const createBuildings = (i: NewBuildingsInput) =>
     buildings: i.buildings.map(toBuildingPayload),
     prices: toPricesPayload(i.prices),
   });
+
+// ── «Сотрудники» (owner) ─────────────────────────────────────────────────────
+
+export interface Member {
+  id: number;
+  email: string;
+  name: string;
+  role: Role;
+  /** The properties an admin sees (empty for the owner, who sees all). */
+  propertyIds: string[];
+  isYou: boolean;
+  /** The account was made here: the owner may give it a new password. */
+  canResetPassword: boolean;
+  isActive: boolean;
+}
+
+export interface NewMember {
+  email: string;
+  firstName: string;
+  lastName: string;
+  propertyIds: string[];
+}
+
+const ids = (list: readonly string[]) => list.map(Number);
+
+export const listStaff = () => call<{ members: Member[] }>("staff");
+/** `password` comes back once, for a new account only. */
+export const addStaff = (m: NewMember) =>
+  call<{ member: Member; isNewAccount: boolean; password?: string }>("staff", { ...m, propertyIds: ids(m.propertyIds) });
+export const setStaffAccess = (id: number, propertyIds: string[]) => call<{ member: Member }>(`staff/${id}`, { propertyIds: ids(propertyIds) }, "PATCH");
+export const removeStaff = (id: number) => call<null>(`staff/${id}`, undefined, "DELETE");
+export const resetStaffPassword = (id: number) => call<{ password: string }>(`staff/${id}/password`, {});

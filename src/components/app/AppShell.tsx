@@ -58,7 +58,7 @@ function MobileNav({ role }: { role: Role }) {
               <span className={cn("grid h-7 w-12 place-items-center rounded-full transition-colors", active && "bg-paper-2")}>
                 <n.icon size={20} strokeWidth={active ? 2.2 : 1.8} />
               </span>
-              {n.label}
+              {n.shortLabel ?? n.label}
               {badge ? <span className="tnum absolute top-1.5 left-1/2 ml-2 grid h-4 min-w-4 place-items-center rounded-full bg-debt px-1 text-[9.5px] font-semibold text-white">{badge}</span> : null}
             </Link>
           );

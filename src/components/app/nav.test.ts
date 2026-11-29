@@ -9,11 +9,12 @@ describe("navFor", () => {
   });
 
   it("replaces the board with the properties table when there are several", () => {
-    expect(hrefs("owner", 2)).toEqual(["/home", "/properties", "/residents", "/money", "/chats"]);
+    expect(hrefs("owner", 2)).toEqual(["/home", "/properties", "/residents", "/money", "/chats", "/staff"]);
   });
 
   it("keeps owner-only items away from admins", () => {
     expect(hrefs("admin", 3)).not.toContain("/money");
+    expect(hrefs("admin", 3)).not.toContain("/staff");
   });
 });
 

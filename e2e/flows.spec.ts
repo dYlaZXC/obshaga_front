@@ -500,3 +500,23 @@ test("owner edits the property: renames a building, changes a price, cannot remo
   await expect(page.getByText("Корпус А: 2-местные — 61 000 ₸")).toBeVisible();
   await expect(price).toHaveValue("61000");
 });
+
+test("signed in: the owner adds an administrator, sees the password once, takes the access away", async ({ page }) => {
+  await fakeBackend(page, { organization: { id: 1, name: "ТОО «Общага»" }, data: smallDorm() });
+  await signIn(page, "/home");
+  await page.getByRole("link", { name: /^(Сотрудники|Команда)/ }).filter({ visible: true }).first().click();
+  await expect(page.getByRole("heading", { name: "Сотрудники", level: 1 })).toBeVisible();
+
+  await page.getByLabel("Email").fill("admin@company.kz");
+  await expect(page.getByLabel("Общежитие на Толе би")).toBeChecked(); // the only dorm is preselected
+  await page.getByRole("button", { name: "Добавить", exact: true }).click();
+  await expect(page.getByText("Пароль для admin@company.kz")).toBeVisible();
+  await expect(page.getByText("Kp7mWq2xRt9z")).toBeVisible();
+  await page.getByRole("button", { name: "Готово" }).click();
+  await expect(page.getByText("Kp7mWq2xRt9z")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Убрать admin@company.kz из сотрудников" }).click();
+  await page.getByRole("button", { name: "Убрать доступ" }).click();
+  await expect(page.getByText("admin@company.kz больше не видит общежития")).toBeVisible();
+  await expect(page.getByText("В организации · 1")).toBeVisible();
+});

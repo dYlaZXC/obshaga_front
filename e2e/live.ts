@@ -86,6 +86,18 @@ export async function fakeBackend(page: Page, opts: { organization: Organization
     data = data ?? { ...smallDorm(), properties: [], buildings: [], apartments: [], rooms: [], beds: [], residents: [], stays: [] };
     return reply(r, organization, 201);
   });
+  const members = [{ id: 1, email: user.email, name: "Айгерим Садыкова", role: "owner", propertyIds: [] as string[], isYou: true, canResetPassword: false, isActive: true }];
+  await page.route("**/api/v1/dorms/staff/", (r) => {
+    if (r.request().method() !== "POST") return reply(r, { members });
+    const b = body(r) as { email: string; propertyIds: number[] };
+    const member = { id: members.length + 1, email: b.email, name: b.email, role: "admin", propertyIds: b.propertyIds.map(String), isYou: false, canResetPassword: true, isActive: true };
+    members.push(member);
+    return reply(r, { member, isNewAccount: true, password: "Kp7mWq2xRt9z" }, 201);
+  });
+  await page.route("**/api/v1/dorms/staff/*/", (r) => {
+    if (r.request().method() === "DELETE") return r.fulfill({ status: 204, headers: cors(r) });
+    return reply(r, {});
+  });
   await page.route("**/api/v1/dorms/actions/*/", (r) => {
     if (r.request().method() === "OPTIONS") return reply(r, {});
     const name = r.request().url().split("/").at(-2)!;

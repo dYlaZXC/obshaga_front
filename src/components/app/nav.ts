@@ -1,9 +1,11 @@
-import { BarChart3, Building2, Home, LayoutGrid, List, MessageCircle, Users, Wallet, type LucideIcon } from "lucide-react";
+import { BarChart3, Building2, Home, LayoutGrid, List, MessageCircle, UserCog, Users, Wallet, type LucideIcon } from "lucide-react";
 import type { Role } from "@/lib/types";
 
 export interface NavItem {
   href: string;
   label: string;
+  /** For the phone's bottom bar, where six labels share 360px. */
+  shortLabel?: string;
   icon: LucideIcon;
   isOwnerOnly?: boolean;
   shortcut: string;
@@ -33,6 +35,7 @@ const REST: NavItem[] = [
   { href: "/residents", label: "Жильцы", icon: Users, shortcut: "3" },
   { href: "/money", label: "Деньги", icon: Wallet, isOwnerOnly: true, shortcut: "4" },
   { href: "/chats", label: "Чаты", icon: MessageCircle, shortcut: "5" },
+  { href: "/staff", label: "Сотрудники", shortLabel: "Команда", icon: UserCog, isOwnerOnly: true, shortcut: "6" },
 ];
 
 /**
