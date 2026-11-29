@@ -47,7 +47,7 @@ test("signed in: the data comes from the server and a payment is saved there", a
 
   const sheet = page.getByRole("dialog", { name: "Ахметов Марат" });
   await expect(sheet.getByText("Долг", { exact: true }).first()).toBeVisible();
-  await sheet.getByRole("button", { name: "Оплата" }).click();
+  await sheet.getByRole("button", { name: "Оплата", exact: true }).click();
   await page.getByRole("dialog", { name: "Принять оплату" }).getByRole("button", { name: /^Принять/ }).click();
   await expect(page.getByText(/Оплата .* принята/)).toBeVisible();
 
@@ -88,7 +88,7 @@ test("accepting the full debt clears the resident's debt", async ({ page }) => {
 
   const sheet = page.getByRole("dialog", { name });
   await expect(sheet.getByText("Долг", { exact: true }).first()).toBeVisible();
-  await sheet.getByRole("button", { name: "Оплата" }).click();
+  await sheet.getByRole("button", { name: "Оплата", exact: true }).click();
 
   const pay = page.getByRole("dialog", { name: "Принять оплату" });
   await pay.getByRole("button", { name: /^Принять/ }).click();
@@ -453,4 +453,32 @@ test("owner adds a building to the property from the board", async ({ page }) =>
   await expect(page).toHaveURL(/\/board\?v=building/);
   await page.goto("/board");
   await expect(page.getByRole("link", { name: /^Корпус 3/ }).or(page.getByRole("button", { name: /^Корпус 3/ })).first()).toBeVisible();
+});
+
+test("staff fix a resident's phone and cancel a payment entered by mistake", async ({ page }) => {
+  await unlock(page, "/residents?f=debt&sort=debt");
+  const firstRow = page.locator("tbody tr").first();
+  const name = (await firstRow.locator("td").first().locator("span.block").first().textContent())!.trim();
+  await firstRow.click();
+  const sheet = page.getByRole("dialog", { name });
+
+  await sheet.getByRole("button", { name: "Изменить" }).click();
+  const edit = page.getByRole("dialog", { name: "Данные жильца" });
+  await edit.getByLabel("Телефон (WhatsApp)").fill("8 701 555 44 33");
+  await edit.getByRole("button", { name: "Сохранить" }).click();
+  await expect(page.getByText("Данные жильца сохранены")).toBeVisible();
+  await expect(sheet.getByText("+7 701 555 44 33")).toBeVisible();
+
+  await sheet.getByRole("button", { name: "Оплата", exact: true }).click();
+  await page.getByRole("dialog", { name: "Принять оплату" }).getByRole("button", { name: /^Принять/ }).click();
+  await expect(page.getByText(/Оплата .* принята/)).toBeVisible();
+
+  await sheet.getByRole("button", { name: /^Отменить: оплата/ }).first().click();
+  const cancel = page.getByRole("dialog", { name: "Отменить оплату" });
+  await expect(cancel.getByRole("button", { name: "Отменить оплату" })).toBeDisabled();
+  await cancel.getByLabel("Причина").fill("ошиблись суммой");
+  await cancel.getByRole("button", { name: "Отменить оплату" }).click();
+  await expect(page.getByText(/^Отменено: оплата/)).toBeVisible();
+  await expect(sheet.getByText("Отменённые · 1")).toBeVisible();
+  await expect(sheet.getByText("Долг", { exact: true }).first()).toBeVisible();
 });

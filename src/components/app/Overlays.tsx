@@ -8,6 +8,7 @@ import { ApartmentSheet } from "@/components/dialogs/ApartmentSheet";
 import { BedSheet } from "@/components/dialogs/BedSheet";
 import { BlockDialog } from "@/components/dialogs/BlockDialog";
 import { CheckInDialog } from "@/components/dialogs/CheckInDialog";
+import { EditResidentDialog, VoidPaymentDialog } from "@/components/dialogs/CorrectionDialogs";
 import { EvictDialog, ExtendDialog, MoveDialog, PaymentDialog } from "@/components/dialogs/StayDialogs";
 import { ResidentSheet } from "@/components/residents/ResidentSheet";
 import { Empty } from "@/components/ui/Bits";
@@ -29,6 +30,8 @@ function DialogHost() {
   if (dialog.kind === "checkin") return <CheckInDialog key={`${dialog.bedId}-${dialog.mode}-${dialog.from}`} bedId={dialog.bedId} mode={dialog.mode} from={dialog.from} onClose={close} />;
   if (dialog.kind === "apartment") return <ApartmentSheet apartmentId={dialog.apartmentId} onClose={close} />;
   if (dialog.kind === "block") return <BlockDialog key={dialog.bedId} bedId={dialog.bedId} onClose={close} />;
+  if (dialog.kind === "editResident") return <EditResidentDialog key={dialog.residentId} residentId={dialog.residentId} onClose={close} />;
+  if (dialog.kind === "voidPayment") return <VoidPaymentDialog key={dialog.paymentId} paymentId={dialog.paymentId} onClose={close} />;
   // Stay may have just been ended by another action — never render a dialog for a missing stay.
   if (!data.stays.some((s) => s.id === dialog.stayId)) return null;
   const props = { stayId: dialog.stayId, onClose: close };

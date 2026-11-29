@@ -1,13 +1,15 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { ArrowRightLeft, CalendarClock, LogOut, MessageCircle, Phone, Wallet } from "lucide-react";
+import { ArrowRightLeft, CalendarClock, LogOut, MessageCircle, Pencil, Phone, Undo2, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useDormData } from "@/components/app/DormProvider";
 import { Avatar, StatusBadge } from "@/components/ui/Bits";
-import { Button } from "@/components/ui/Button";
+import { Button, IconButton } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
 import { paymentSchedule, type PeriodStatus } from "@/lib/domain/billing";
+import { canVoid } from "@/lib/domain/corrections";
+import { useDorm } from "@/lib/store/dorm-store";
 import { phoneDigits } from "@/lib/domain/phone";
 import { countLabel, DAYS, dateDay, dateLong, dateShort, money, monthName, relativeDay } from "@/lib/format";
 import { useUi } from "@/lib/store/ui-store";
@@ -25,8 +27,9 @@ const PERIOD_LABEL: Record<PeriodStatus, string> = { paid: "оплачено", p
 const SCHEDULE_TAIL = 8;
 
 export function ResidentSheet({ residentId, onClose }: { residentId: string; onClose: () => void }) {
-  const { data, idx, today } = useDormData();
+  const { data, idx, today, voided } = useDormData();
   const open = useUi((s) => s.open);
+  const isOwner = useDorm((s) => s.role === "owner");
   const row = idx.rowByResident.get(residentId);
   const resident = idx.residentById.get(residentId);
   if (!resident) return null;
@@ -34,6 +37,7 @@ export function ResidentSheet({ residentId, onClose }: { residentId: string; onC
   const stays = data.stays.filter((s) => s.residentId === residentId);
   const stayIds = new Set(stays.map((s) => s.id));
   const payments = data.payments.filter((p) => stayIds.has(p.stayId)).sort((a, b) => b.date.localeCompare(a.date));
+  const cancelled = voided.filter((p) => stayIds.has(p.stayId));
   const p = row?.place;
 
   return (
@@ -59,6 +63,7 @@ export function ResidentSheet({ residentId, onClose }: { residentId: string; onC
             <MessageCircle size={12} /> Чат
           </Link>
           {!resident.iin && <span className="text-xs text-leaving-ink">ИИН не указан</span>}
+          <Button size="sm" variant="ghost" className="ml-auto" icon={<Pencil size={13} />} onClick={() => open({ kind: "editResident", residentId })}>Изменить</Button>
         </div>
 
         {row && (
@@ -130,9 +135,28 @@ export function ResidentSheet({ residentId, onClose }: { residentId: string; onC
                   <span className={cn("tnum font-medium", pay.kind === "refund" ? "text-debt" : "text-ink")}>
                     {pay.kind === "refund" ? "−" : "+"}{money(pay.amount)}
                   </span>
+                  {canVoid(pay, isOwner, today) ? (
+                    <IconButton label={`Отменить: ${pay.kind === "refund" ? "возврат" : "оплата"} ${money(pay.amount)} от ${dateShort(pay.date)}`}
+                      onClick={() => open({ kind: "voidPayment", paymentId: pay.id })} className="-mr-2 size-8 shrink-0 text-muted hover:text-debt">
+                      <Undo2 size={14} />
+                    </IconButton>
+                  ) : <span className="-mr-2 size-8 shrink-0" aria-hidden />}
                 </li>
               ))}
             </ul>
+          )}
+          {cancelled.length > 0 && (
+            <details className="mt-3 text-sm">
+              <summary className="cursor-pointer text-muted">Отменённые · {cancelled.length}</summary>
+              <ul className="mt-2 grid gap-2">
+                {cancelled.map((pay) => (
+                  <li key={pay.id} className="rounded-md bg-paper-2/60 px-4 py-2.5">
+                    <span className="tnum text-muted line-through">{dateShort(pay.date)} · {pay.kind === "refund" ? "Возврат" : "Оплата"} · {METHOD_LABEL[pay.method]} · {money(pay.amount)}</span>
+                    <span className="mt-0.5 block text-xs text-muted">Отменил{pay.voidedBy ? ` ${pay.voidedBy}` : "и"}{pay.voidedAt ? ` ${dateShort(pay.voidedAt)}` : ""}: {pay.voidReason}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
           )}
         </section>
       </div>

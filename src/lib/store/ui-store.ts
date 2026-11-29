@@ -11,6 +11,8 @@ export type DialogState =
   | { kind: "checkin"; bedId: string | null; mode: "checkin" | "book"; from?: string; until?: string | null }
   | { kind: "block"; bedId: string }
   | { kind: "apartment"; apartmentId: string }
+  | { kind: "editResident"; residentId: string }
+  | { kind: "voidPayment"; paymentId: string }
   | null;
 
 interface UiState {

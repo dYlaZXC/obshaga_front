@@ -6,7 +6,8 @@ import { buildIndex, type DormIndex } from "@/lib/domain/selectors";
 import { useDorm } from "@/lib/store/dorm-store";
 import { allowedProperties, resolveScope, scopeData, type Scope } from "@/lib/domain/scope";
 import { DEMO_ADMIN_ACCESS } from "@/lib/mock/seed";
-import type { DormData, ISODate, Property } from "@/lib/types";
+import { isVoided, withoutVoided } from "@/lib/domain/corrections";
+import type { DormData, ISODate, Payment, Property } from "@/lib/types";
 
 interface DormContextValue {
   /** Data narrowed to the current property (or everything for "Все объекты"). */
@@ -18,6 +19,8 @@ interface DormContextValue {
   scope: Scope;
   /** Properties this user may switch between. */
   allowed: Property[];
+  /** Cancelled payments: shown in a resident's history, left out of `data` and every sum. */
+  voided: Payment[];
 }
 
 const DormContext = createContext<DormContextValue | null>(null);
@@ -51,7 +54,9 @@ function useToday(): ISODate | null {
  * is rehydrated on mount by AppFrame.
  */
 export function DormProvider({ source, children, fallback }: { source: "demo" | "live"; children: ReactNode; fallback: ReactNode }) {
-  const data = useDorm((s) => (source === "demo" ? s.data : s.live.data));
+  const raw = useDorm((s) => (source === "demo" ? s.data : s.live.data));
+  const data = useMemo(() => (raw ? withoutVoided(raw) : null), [raw]);
+  const voided = useMemo(() => raw?.payments.filter(isVoided) ?? [], [raw]);
   const role = useDorm((s) => s.role);
   const wanted = useDorm((s) => s.scope);
   const today = useToday();
@@ -73,5 +78,5 @@ export function DormProvider({ source, children, fallback }: { source: "demo" | 
   }, [data, role, propertyIds, adminAccess]);
 
   if (!data || !scoped || !idx || !today) return <>{fallback}</>;
-  return <DormContext value={{ data: scoped, idx, today, full: data, scope, allowed }}>{children}</DormContext>;
+  return <DormContext value={{ data: scoped, idx, today, full: data, scope, allowed, voided }}>{children}</DormContext>;
 }

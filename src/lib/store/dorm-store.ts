@@ -16,6 +16,7 @@ import { DORM_TIME_ZONE, nowInZone, nowLocalISO, todayISO } from "@/lib/domain/d
 import { DATA_VERSION, seed } from "@/lib/mock/seed";
 import type { DormData, Role } from "@/lib/types";
 import { addBuildings, addProperty, type NewBuildingsInput, type NewPropertyInput } from "@/lib/domain/property-actions";
+import { updateResident, voidPayment, type ResidentEdit } from "@/lib/domain/corrections";
 import type { Scope } from "@/lib/domain/scope";
 import { createBuildings, createOrganization, createProperty, fetchSnapshot, postAction, type ApiResult } from "@/lib/live/api";
 import { applyPatch, type Patch } from "@/lib/live/patch";
@@ -75,6 +76,10 @@ interface DormState {
   setCleaning: (i: Payload<typeof A.setCleaning>) => Promise<Result>;
   /** Owner only. On success, the new property's id (to switch to it). */
   addProperty: (i: NewPropertyInput) => Promise<{ ok: true; propertyId: string } | { ok: false; error: string }>;
+  /** Fix a resident's name, phone, IIN or gender. */
+  updateResident: (i: ResidentEdit) => Promise<Result>;
+  /** Cancel a payment entered by mistake (admin: today's only). */
+  voidPayment: (i: { paymentId: string; reason: string }) => Promise<Result>;
   /** Owner only: more buildings for an existing property. */
   addBuildings: (i: NewBuildingsInput) => Promise<Result>;
 }
@@ -259,6 +264,8 @@ export const useDorm = create<DormState>()(
         addBlock: (i) => act("addBlock", i, (d) => A.addBlock(d, i, ctx())),
         endBlock: (id) => act("endBlock", { blockId: id }, (d) => A.endBlock(d, id, ctx())),
         setCleaning: (i) => act("setCleaning", i, (d) => A.setCleaning(d, i, ctx())),
+        updateResident: (i) => act("updateResident", i, (d) => updateResident(d, i)),
+        voidPayment: (i) => act("voidPayment", i, (d) => voidPayment(d, i, ctx(), get().role === "owner")),
         addProperty: async (i) => {
           if (get().role !== "owner") return { ok: false, error: "Добавлять объекты может только владелец" };
           if (!isDemoActive(get())) {

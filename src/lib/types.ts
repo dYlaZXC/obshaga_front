@@ -133,6 +133,10 @@ export interface Payment {
   kind: PaymentKind;
   date: ISODate;
   note: string | null;
+  /** Cancelled by staff (entered by mistake): kept for the record, left out of every sum. */
+  voidedAt?: ISODate | null;
+  voidedBy?: string | null;
+  voidReason?: string | null;
 }
 
 export interface ChatMessage {
