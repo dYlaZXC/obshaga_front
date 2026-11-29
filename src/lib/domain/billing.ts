@@ -35,9 +35,10 @@ export function countPeriodsDue(stay: Stay, today: ISODate): number {
   return n;
 }
 
+/** Payments minus refunds; a cancelled payment (entered by mistake) counts for nothing. */
 export function paidTotal(stayId: string, payments: readonly Payment[]): number {
   return payments
-    .filter((p) => p.stayId === stayId)
+    .filter((p) => p.stayId === stayId && !p.voidedAt)
     .reduce((sum, p) => sum + (p.kind === "refund" ? -p.amount : p.amount), 0);
 }
 

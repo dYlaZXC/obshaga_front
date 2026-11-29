@@ -127,3 +127,38 @@ export async function signOutEverywhere(): Promise<void> {
   if (access) await send("/api/v1/common/auth/logout/", { method: "POST", body: "{}" }, access);
   forgetTokens();
 }
+
+export interface AccessRequest {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  password: string;
+  /** Who they are: the dorm, the owner's name — for the system administrator. */
+  message: string;
+}
+
+export const PASSWORD_MIN = 8;
+
+/**
+ * Asks for an account (common: POST /auth/request-access/). It starts inactive;
+ * the system administrator gets a Telegram note and switches it on.
+ */
+export async function requestAccess(a: AccessRequest): Promise<{ ok: true } | { ok: false; error: string }> {
+  const email = a.email.trim().toLowerCase();
+  if (!a.firstName.trim()) return { ok: false, error: "Укажите имя" };
+  if (!readCredentials({ email, password: a.password })) return { ok: false, error: "Проверьте email" };
+  if (a.password.length < PASSWORD_MIN) return { ok: false, error: `Пароль — не короче ${PASSWORD_MIN} символов` };
+  const r = await send("/api/v1/common/auth/request-access/", {
+    method: "POST",
+    body: JSON.stringify({
+      first_name: a.firstName.trim(), last_name: a.lastName.trim(), email, phone: a.phone.trim(),
+      password: a.password, department: "Общага", message: a.message.trim(),
+    }),
+  });
+  if (!r) return { ok: false, error: MESSAGES.unavailable };
+  if (r.ok) return { ok: true };
+  const data = (await r.json().catch(() => null)) as Record<string, unknown> | null;
+  if (r.status === 400 && typeof data?.error === "string") return { ok: false, error: data.error };
+  return { ok: false, error: MESSAGES.unavailable };
+}

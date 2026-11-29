@@ -241,6 +241,7 @@ export function planImport(data: DormData, source: readonly SourceRow[], mapping
         paid = Math.max(0, due - (parseMoney(r.get("debt")) ?? fail("не понимаю сумму долга")));
       }
 
+      if (isLiving(data, phone)) fail("жилец с этим телефоном уже живёт в общежитии");
       const earlier = seenPhones.get(phone);
       if (earlier) fail(`этот телефон уже есть в строке ${earlier}`);
       seenPhones.set(phone, r.line);
@@ -251,6 +252,12 @@ export function planImport(data: DormData, source: readonly SourceRow[], mapping
     }
   }
   return { rows, problems, isPaymentAssumed };
+}
+
+/** Someone with this phone lives here now: importing them again would make a second person. */
+function isLiving(data: DormData, phone: string): boolean {
+  const ids = new Set(data.residents.filter((r) => r.phone === phone).map((r) => r.id));
+  return ids.size > 0 && data.stays.some((s) => ids.has(s.residentId) && !s.endedAt);
 }
 
 /** Saves planned rows: residents, stays and opening payments. All or nothing. */
@@ -279,11 +286,14 @@ function importOne(data: DormData, row: ImportRow, ctx: ActionContext): DormData
   if (!Number.isInteger(row.monthlyPrice) || row.monthlyPrice < 0) fail("Неверная цена");
   if (!Number.isInteger(row.paid) || row.paid < 0) fail("Неверная сумма оплаты");
   assertPeriodFree(data, row.bedId, period, ctx.today);
+  if (isLiving(data, guest.phone)) fail("жилец с этим телефоном уже живёт в общежитии");
 
   const resident: Resident = { id: ctx.id(), ...guest, iin: row.iin, createdAt: ctx.today };
+  // a check-out already in the past: the stay is history, not an overdue one holding the bed
+  const endedAt = row.checkOut !== null && row.checkOut <= ctx.today ? row.checkOut : null;
   const stay: Stay = {
     id: ctx.id(), residentId: resident.id, bedId: row.bedId, checkIn: row.checkIn, checkOut: row.checkOut,
-    monthlyPrice: row.monthlyPrice, endedAt: null, source: "organization", createdBy: `Импорт · ${ctx.actor}`,
+    monthlyPrice: row.monthlyPrice, endedAt, source: "organization", createdBy: `Импорт · ${ctx.actor}`,
   };
   const payments: Payment[] = row.paid > 0
     ? [{ id: ctx.id(), stayId: stay.id, residentId: resident.id, amount: row.paid, method: "internal", kind: "payment", date: ctx.today, note: OPENING_NOTE }]

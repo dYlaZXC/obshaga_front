@@ -39,7 +39,7 @@ export function firstError(body: unknown): string | null {
 /** Only these paths exist; anything else is a programming error, refused before it leaves the browser. */
 const ROUTES: RegExp[] = [
   /^snapshot$/, /^organizations$/, /^properties$/, /^properties\/[\w-]{1,40}\/buildings$/, /^actions\/[a-zA-Z]{1,40}$/,
-  /^staff$/, /^staff\/\d{1,10}$/, /^staff\/\d{1,10}\/password$/,
+  /^staff$/, /^staff\/\d{1,10}$/,
 ];
 
 type Method = "GET" | "POST" | "PATCH" | "DELETE";
@@ -100,24 +100,18 @@ export interface Member {
   /** The properties an admin sees (empty for the owner, who sees all). */
   propertyIds: string[];
   isYou: boolean;
-  /** The account was made here: the owner may give it a new password. */
-  canResetPassword: boolean;
   isActive: boolean;
 }
 
+/** An existing, active account (switched on by the system administrator) and the dorms it will see. */
 export interface NewMember {
   email: string;
-  firstName: string;
-  lastName: string;
   propertyIds: string[];
 }
 
 const ids = (list: readonly string[]) => list.map(Number);
 
 export const listStaff = () => call<{ members: Member[] }>("staff");
-/** `password` comes back once, for a new account only. */
-export const addStaff = (m: NewMember) =>
-  call<{ member: Member; isNewAccount: boolean; password?: string }>("staff", { ...m, propertyIds: ids(m.propertyIds) });
+export const addStaff = (m: NewMember) => call<{ member: Member }>("staff", { ...m, propertyIds: ids(m.propertyIds) });
 export const setStaffAccess = (id: number, propertyIds: string[]) => call<{ member: Member }>(`staff/${id}`, { propertyIds: ids(propertyIds) }, "PATCH");
 export const removeStaff = (id: number) => call<null>(`staff/${id}`, undefined, "DELETE");
-export const resetStaffPassword = (id: number) => call<{ password: string }>(`staff/${id}/password`, {});

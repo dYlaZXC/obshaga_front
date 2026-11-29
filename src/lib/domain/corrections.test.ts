@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { seed } from "@/lib/mock/seed";
 import { computeAccount } from "./billing";
+import { moveResident } from "./actions";
 import { canVoid, updateResident, voidPayment, withoutVoided } from "./corrections";
 import { buildIndex } from "./selectors";
 
@@ -50,5 +51,20 @@ describe("voidPayment", () => {
     expect(canVoid(paid, false, TODAY)).toBe(false);
     expect(canVoid({ ...paid, date: TODAY }, false, TODAY)).toBe(true);
     expect(canVoid(transfer, true, TODAY)).toBe(false);
+  });
+});
+
+describe("voidPayment after the money moved on", () => {
+  it("refuses a payment whose advance was carried to another bed", () => {
+    const stay = data.stays.find((s) => !s.endedAt)!;
+    const withPay = { ...data, payments: [...data.payments, { id: "p-today", stayId: stay.id, residentId: stay.residentId, amount: 500_000, method: "kaspi" as const, kind: "payment" as const, date: TODAY, note: null }] };
+    const resident = data.residents.find((r) => r.id === stay.residentId)!;
+    const target = data.beds.find((b) => {
+      const room = data.rooms.find((r) => r.id === b.roomId)!;
+      const apt = data.apartments.find((a) => a.id === room.apartmentId)!;
+      return apt.gender === resident.gender && b.id !== stay.bedId && !data.stays.some((s) => s.bedId === b.id && !s.endedAt) && !data.bookings.some((k) => k.bedId === b.id) && !data.blocks.some((k) => k.bedId === b.id);
+    })!;
+    const moved = moveResident(withPay, { stayId: stay.id, toBedId: target.id }, { ...ctx, id: (() => { let n = 0; return () => `m${++n}`; })() });
+    expect(() => voidPayment(moved, { paymentId: "p-today", reason: "ошибка" }, ctx, true)).toThrow("уже перенесли или вернули");
   });
 });

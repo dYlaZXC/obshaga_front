@@ -1,20 +1,22 @@
 "use client";
 
-import { Check, Copy, KeyRound, Trash2, UserCog, UserPlus } from "lucide-react";
+import { Trash2, UserCog, UserPlus } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { PageHeader } from "@/components/app/AppShell";
 import { useDormData } from "@/components/app/DormProvider";
 import { Avatar, Empty } from "@/components/ui/Bits";
 import { Button, IconButton } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
-import { addStaff, listStaff, removeStaff, resetStaffPassword, setStaffAccess, type Member } from "@/lib/live/api";
+import { addStaff, listStaff, removeStaff, setStaffAccess, type Member } from "@/lib/live/api";
 import { isDemoActive, useDorm } from "@/lib/store/dorm-store";
 import { toast } from "@/lib/store/toast-store";
 import type { Property } from "@/lib/types";
 
 /**
  * «Сотрудники» (owner): who works in the organization and which dorms each
- * administrator sees. New accounts get a generated password, shown once.
+ * administrator sees. Accounts are not made here: a person asks for access on
+ * the sign-in screen, the system administrator switches it on, then the owner
+ * adds them by email (see dorms/staff.py for why).
  */
 export function StaffView() {
   const role = useDorm((s) => s.role);
@@ -38,37 +40,10 @@ export function StaffView() {
   );
 }
 
-/** A password shown once, with a copy button. */
-function Secret({ email, password, onDone }: { email: string; password: string; onDone: () => void }) {
-  const [isCopied, setCopied] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(`Вход: ${location.origin}/signin\nEmail: ${email}\nПароль: ${password}`);
-      setCopied(true);
-    } catch {
-      toast("Не удалось скопировать — перепишите пароль вручную", "error");
-    }
-  };
-  return (
-    <div role="status" className="rounded-lg border border-free/40 bg-free-tint p-4">
-      <p className="text-sm font-medium">Пароль для {email}</p>
-      <p className="tnum mt-2 font-mono text-[22px] tracking-wider select-all">{password}</p>
-      <p className="mt-1 text-xs text-ink-2">Передайте его сотруднику. Больше он не покажется — при необходимости выдайте новый.</p>
-      <div className="mt-3 flex gap-2">
-        <Button size="sm" icon={isCopied ? <Check size={14} /> : <Copy size={14} />} onClick={() => void copy()}>
-          {isCopied ? "Скопировано" : "Скопировать вход и пароль"}
-        </Button>
-        <Button size="sm" variant="ghost" onClick={onDone}>Готово</Button>
-      </div>
-    </div>
-  );
-}
-
 function Staff() {
   const { full } = useDormData();
   const [members, setMembers] = useState<Member[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [secret, setSecret] = useState<{ email: string; password: string } | null>(null);
 
   const load = useCallback(async () => {
     const r = await listStaff();
@@ -101,19 +76,14 @@ function Staff() {
 
   return (
     <div className="grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-6">
-      {secret && <Secret {...secret} onDone={() => setSecret(null)} />}
-      <AddMember properties={full.properties} onAdded={(m, password) => {
-        setMembers((list) => [...(list ?? []), m]);
-        if (password) setSecret({ email: m.email, password });
-      }} />
+      <AddMember properties={full.properties} onAdded={(m) => setMembers((list) => [...(list ?? []), m])} />
       <section aria-labelledby="staff-list" className="min-w-0 rounded-lg border border-line bg-surface shadow-card">
         <h2 id="staff-list" className="border-b border-line px-4 py-3 text-[15px] font-semibold md:px-5">В организации · {members.length}</h2>
         <ul className="divide-y divide-line">
           {members.map((m) => (
             <MemberRow key={m.id} member={m} properties={full.properties}
               onChange={(next) => setMembers((list) => list?.map((x) => (x.id === next.id ? next : x)) ?? null)}
-              onRemoved={() => setMembers((list) => list?.filter((x) => x.id !== m.id) ?? null)}
-              onPassword={(password) => setSecret({ email: m.email, password })} />
+              onRemoved={() => setMembers((list) => list?.filter((x) => x.id !== m.id) ?? null)} />
           ))}
         </ul>
       </section>
@@ -142,10 +112,8 @@ function PropertyChecks({ properties, value, onChange, idPrefix }: { properties:
   );
 }
 
-function AddMember({ properties, onAdded }: { properties: Property[]; onAdded: (m: Member, password?: string) => void }) {
+function AddMember({ properties, onAdded }: { properties: Property[]; onAdded: (m: Member) => void }) {
   const [email, setEmail] = useState("");
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
   const [propertyIds, setPropertyIds] = useState<string[]>(properties.length === 1 ? [properties[0].id] : []);
   const [isBusy, setBusy] = useState(false);
 
@@ -157,31 +125,29 @@ function AddMember({ properties, onAdded }: { properties: Property[]; onAdded: (
       return;
     }
     setBusy(true);
-    const r = await addStaff({ email, firstName, lastName, propertyIds });
+    const r = await addStaff({ email, propertyIds });
     setBusy(false);
     if (!r.ok) {
       toast(r.error, "error");
       return;
     }
-    toast(r.value.isNewAccount ? `Администратор ${r.value.member.email} добавлен` : `${r.value.member.email} получил доступ: вход по своему паролю`, "ok");
-    onAdded(r.value.member, r.value.password);
+    toast(`${r.value.member.email} теперь администратор: вход по своему паролю`, "ok");
+    onAdded(r.value.member);
     setEmail("");
-    setFirstName("");
-    setLastName("");
   };
 
   return (
     <section aria-labelledby="staff-add" className="min-w-0 rounded-lg border border-line bg-surface p-4 shadow-card md:p-5">
       <h2 id="staff-add" className="text-[15px] font-semibold">Добавить администратора</h2>
-      <p className="mt-0.5 mb-3 text-xs text-muted">Новому сотруднику создадим учётную запись и покажем пароль. Если у email уже есть учётная запись, он войдёт со своим паролем.</p>
+      <ol className="mt-1 mb-3 grid list-inside list-decimal gap-0.5 text-xs text-muted">
+        <li>Сотрудник на странице входа нажимает «Запросить доступ» и придумывает пароль.</li>
+        <li>Администратор системы включает учётную запись.</li>
+        <li>Вы добавляете его здесь по email и выбираете общежития.</li>
+      </ol>
       <form onSubmit={(e) => void submit(e)} noValidate className="grid gap-3">
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Email" className="sm:col-span-3">
-            <Input type="email" inputMode="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="admin@company.kz" maxLength={254} />
-          </Field>
-          <Field label="Имя"><Input value={firstName} onChange={(e) => setFirstName(e.target.value)} maxLength={150} /></Field>
-          <Field label="Фамилия"><Input value={lastName} onChange={(e) => setLastName(e.target.value)} maxLength={150} /></Field>
-        </div>
+        <Field label="Email сотрудника">
+          <Input type="email" inputMode="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="admin@company.kz" maxLength={254} />
+        </Field>
         <PropertyChecks properties={properties} value={propertyIds} onChange={setPropertyIds} idPrefix="new" />
         <Button type="submit" variant="primary" className="justify-self-start" icon={<UserPlus size={16} />} disabled={isBusy || !email.trim()}>
           {isBusy ? "Добавляем…" : "Добавить"}
@@ -191,8 +157,8 @@ function AddMember({ properties, onAdded }: { properties: Property[]; onAdded: (
   );
 }
 
-function MemberRow({ member: m, properties, onChange, onRemoved, onPassword }: {
-  member: Member; properties: Property[]; onChange: (m: Member) => void; onRemoved: () => void; onPassword: (password: string) => void;
+function MemberRow({ member: m, properties, onChange, onRemoved }: {
+  member: Member; properties: Property[]; onChange: (m: Member) => void; onRemoved: () => void;
 }) {
   const [access, setAccess] = useState(m.propertyIds);
   const [isConfirming, setConfirming] = useState(false);
@@ -207,11 +173,6 @@ function MemberRow({ member: m, properties, onChange, onRemoved, onPassword }: {
     const r = await removeStaff(m.id);
     if (r.ok) onRemoved();
     toast(r.ok ? `${m.email} больше не видит общежития` : r.error, r.ok ? "ok" : "error");
-  };
-  const newPassword = async () => {
-    const r = await resetStaffPassword(m.id);
-    if (r.ok) onPassword(r.value.password);
-    else toast(r.error, "error");
   };
 
   return (
@@ -229,7 +190,6 @@ function MemberRow({ member: m, properties, onChange, onRemoved, onPassword }: {
           <PropertyChecks properties={properties} value={access} onChange={setAccess} idPrefix={`m${m.id}`} />
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" disabled={!isChanged} onClick={() => void saveAccess()}>Сохранить доступ</Button>
-            {m.canResetPassword && <Button size="sm" variant="ghost" icon={<KeyRound size={14} />} onClick={() => void newPassword()}>Новый пароль</Button>}
             {isConfirming ? (
               <span className="ml-auto flex gap-1">
                 <Button size="sm" variant="danger" onClick={() => void remove()}>Убрать доступ</Button>

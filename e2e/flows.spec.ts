@@ -501,24 +501,46 @@ test("owner edits the property: renames a building, changes a price, cannot remo
   await expect(price).toHaveValue("61000");
 });
 
-test("signed in: the owner adds an administrator, sees the password once, takes the access away", async ({ page }) => {
+test("signed in: the owner gives an existing account access and takes it away", async ({ page }) => {
   await fakeBackend(page, { organization: { id: 1, name: "ТОО «Общага»" }, data: smallDorm() });
   await signIn(page, "/home");
   await page.getByRole("link", { name: /^(Сотрудники|Команда)/ }).filter({ visible: true }).first().click();
   await expect(page.getByRole("heading", { name: "Сотрудники", level: 1 })).toBeVisible();
 
-  await page.getByLabel("Email").fill("admin@company.kz");
+  await page.getByLabel("Email сотрудника").fill("nobody@company.kz");
+  await page.getByRole("button", { name: "Добавить", exact: true }).click();
+  await expect(page.getByText("Не нашли активную учётную запись с этим email")).toBeVisible();
+
+  await page.getByLabel("Email сотрудника").fill("admin@company.kz");
   await expect(page.getByLabel("Общежитие на Толе би")).toBeChecked(); // the only dorm is preselected
   await page.getByRole("button", { name: "Добавить", exact: true }).click();
-  await expect(page.getByText("Пароль для admin@company.kz")).toBeVisible();
-  await expect(page.getByText("Kp7mWq2xRt9z")).toBeVisible();
-  await page.getByRole("button", { name: "Готово" }).click();
-  await expect(page.getByText("Kp7mWq2xRt9z")).toHaveCount(0);
+  await expect(page.getByText("admin@company.kz теперь администратор: вход по своему паролю")).toBeVisible();
+  await expect(page.getByText("В организации · 2")).toBeVisible();
 
   await page.getByRole("button", { name: "Убрать admin@company.kz из сотрудников" }).click();
   await page.getByRole("button", { name: "Убрать доступ" }).click();
   await expect(page.getByText("admin@company.kz больше не видит общежития")).toBeVisible();
   await expect(page.getByText("В организации · 1")).toBeVisible();
+});
+
+test("a new administrator asks for access from the sign-in screen", async ({ page }) => {
+  const server = await fakeBackend(page, { organization: null, data: null });
+  await page.goto("/home");
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.getByRole("button", { name: "Запросить доступ" }).click();
+  await page.getByLabel("Имя", { exact: true }).fill("Данияр");
+  await page.getByLabel("Email", { exact: true }).fill("admin@company.kz");
+  await page.getByLabel(/^Пароль/).fill("short");
+  await page.getByRole("button", { name: "Отправить заявку" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Пароль" })).toHaveText("Пароль — не короче 8 символов");
+  await page.getByLabel(/^Пароль/).fill("long-enough-pass");
+  await page.getByLabel("Где вы работаете").fill("Общежитие на Толе би, владелец Айгерим");
+  await page.getByRole("button", { name: "Отправить заявку" }).click();
+  await expect(page.getByRole("heading", { name: "Заявка отправлена" })).toBeVisible();
+  expect(server.accessRequests[0]).toMatchObject({ first_name: "Данияр", email: "admin@company.kz", department: "Общага" });
+  await page.getByRole("button", { name: "Ко входу" }).click();
+  await expect(page.getByRole("heading", { name: "Вход" })).toBeVisible();
 });
 
 test("signed in: residents move in from a spreadsheet, bad rows are explained and left out", async ({ page }) => {

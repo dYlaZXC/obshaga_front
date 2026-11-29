@@ -35,6 +35,8 @@ type Organization = { id: number; name: string } | null;
 export interface LiveServer {
   /** Action names the app posted, with their bodies. */
   actions: { name: string; body: unknown }[];
+  /** Bodies of «Запросить доступ». */
+  accessRequests: unknown[];
 }
 
 /** Like Django with django-cors-headers: CORS headers on every answer, preflights answered. */
@@ -62,7 +64,7 @@ const body = (route: Route) => (route.request().method() === "OPTIONS" ? {} : (r
  */
 export async function fakeBackend(page: Page, opts: { organization: Organization; data: ReturnType<typeof smallDorm> | null }): Promise<LiveServer> {
   let { organization, data } = opts;
-  const server: LiveServer = { actions: [] };
+  const server: LiveServer = { actions: [], accessRequests: [] };
   const user = { id: 1, email: "owner@example.com", first_name: "Айгерим", last_name: "Садыкова" };
   const isAuthorized = (route: Route) => route.request().headers().authorization === "Bearer access-1";
 
@@ -77,6 +79,10 @@ export async function fakeBackend(page: Page, opts: { organization: Organization
     reply(r, body(r).refresh === "refresh-1" || r.request().method() === "OPTIONS" ? { access: "access-1" } : { detail: "Token is invalid" }, body(r).refresh === "refresh-1" || r.request().method() === "OPTIONS" ? 200 : 401));
   await page.route("**/api/v1/common/auth/me/", (r) => (r.request().method() === "OPTIONS" || isAuthorized(r) ? reply(r, user) : reply(r, { detail: "no" }, 401)));
   await page.route("**/api/v1/common/auth/logout/", (r) => reply(r, { message: "Вы вышли из системы." }));
+  await page.route("**/api/v1/common/auth/request-access/", (r) => {
+    if (r.request().method() !== "OPTIONS") server.accessRequests.push(body(r));
+    return reply(r, { success: true, message: "Заявка принята." }, 201);
+  });
   await page.route("**/api/v1/dorms/snapshot/", (r) =>
     reply(r, { today: iso(new Date()), user: { name: "Айгерим Садыкова" }, organization, role: organization ? "owner" : null, data: organization ? data : null }));
   await page.route("**/api/v1/dorms/organizations/", (r) => {
@@ -86,13 +92,15 @@ export async function fakeBackend(page: Page, opts: { organization: Organization
     data = data ?? { ...smallDorm(), properties: [], buildings: [], apartments: [], rooms: [], beds: [], residents: [], stays: [] };
     return reply(r, organization, 201);
   });
-  const members = [{ id: 1, email: user.email, name: "Айгерим Садыкова", role: "owner", propertyIds: [] as string[], isYou: true, canResetPassword: false, isActive: true }];
+  const members = [{ id: 1, email: user.email, name: "Айгерим Садыкова", role: "owner", propertyIds: [] as string[], isYou: true, isActive: true }];
   await page.route("**/api/v1/dorms/staff/", (r) => {
     if (r.request().method() !== "POST") return reply(r, { members });
     const b = body(r) as { email: string; propertyIds: number[] };
-    const member = { id: members.length + 1, email: b.email, name: b.email, role: "admin", propertyIds: b.propertyIds.map(String), isYou: false, canResetPassword: true, isActive: true };
+    // only accounts that exist and were switched on by the system administrator
+    if (b.email !== "admin@company.kz") return reply(r, { error: "Не нашли активную учётную запись с этим email" }, 400);
+    const member = { id: members.length + 1, email: b.email, name: "Данияр Ермеков", role: "admin", propertyIds: b.propertyIds.map(String), isYou: false, isActive: true };
     members.push(member);
-    return reply(r, { member, isNewAccount: true, password: "Kp7mWq2xRt9z" }, 201);
+    return reply(r, { member }, 201);
   });
   await page.route("**/api/v1/dorms/staff/*/", (r) => {
     if (r.request().method() === "DELETE") return r.fulfill({ status: 204, headers: cors(r) });

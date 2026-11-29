@@ -119,3 +119,24 @@ describe("importResidents", () => {
     expect(data.stays).toEqual([]);
   });
 });
+
+describe("import safety", () => {
+  const ctx = { today: TODAY, now: `${TODAY}T10:00:00`, id: (() => { let n = 0; return () => `s${++n}`; })(), actor: "А" };
+
+  it("a past check-out is history, and the next person on that bed fits", () => {
+    const { rows, problems } = plan(
+      [["Ахметов Марат", "87012345678", 1, 1, 1, "01.01.2026", "", "", "01.06.2026"], ["Касымов Руслан", "87011112233", 1, 1, 1, "10.06.2026", "", "", ""]],
+      ["ФИО", "Телефон", "Квартира", "Комната", "Место", "Дата заселения", "Оплачено до", "Пол", "Дата выезда"],
+    );
+    expect(problems).toEqual([]);
+    const next = importResidents(dorm(), { rows }, ctx);
+    expect(next.stays.map((s) => s.endedAt)).toEqual(["2026-06-01", null]);
+  });
+
+  it("a second import of people who already live here is refused", () => {
+    const { rows } = plan([["Ахметов Марат", "87012345678", 1, "", "", "01.09.2026", "", ""]]);
+    const once = importResidents(dorm(), { rows }, ctx);
+    const again = plan([["Ахметов Марат", "87012345678", 1, "", "", "01.09.2026", "", ""]], HEADER, once);
+    expect(again.problems.map((p) => p.message)).toEqual(["жилец с этим телефоном уже живёт в общежитии"]);
+  });
+});

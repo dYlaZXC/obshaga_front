@@ -9,6 +9,7 @@ import { DEMO_TTL_MS } from "@/lib/demo";
 import { useDorm } from "@/lib/store/dorm-store";
 import { useSession } from "@/lib/store/session-store";
 import { Logo } from "./Logo";
+import { RequestAccess } from "./RequestAccess";
 
 /**
  * Sign-in for staff (email + password, checked by the Django backend) and a
@@ -22,6 +23,7 @@ export function LoginScreen() {
   const [isShown, setShown] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isBusy, setBusy] = useState(false);
+  const [isRequesting, setRequesting] = useState(false);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -56,6 +58,7 @@ export function LoginScreen() {
       <section className="flex flex-col items-center justify-center px-6 py-10">
         <div className="w-full max-w-[360px]">
           <div className="mb-10 lg:hidden"><Logo /></div>
+          {isRequesting ? <RequestAccess onBack={() => setRequesting(false)} /> : <>
           <h1 className="display text-[28px] font-medium">Вход</h1>
           <p className="mt-1.5 text-sm text-muted">Для владельца и администраторов общежития</p>
 
@@ -91,6 +94,11 @@ export function LoginScreen() {
             Посмотреть демо
           </Button>
           <p className="mt-3 text-center text-xs text-muted">Три общежития с жильцами, бронями и оплатами — без регистрации</p>
+          <p className="mt-6 text-center text-sm text-muted">
+            Нет учётной записи?{" "}
+            <button type="button" onClick={() => setRequesting(true)} className="font-medium text-ink underline underline-offset-4">Запросить доступ</button>
+          </p>
+          </>}
         </div>
       </section>
     </main>

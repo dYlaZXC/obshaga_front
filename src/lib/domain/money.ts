@@ -16,7 +16,7 @@ export interface MoneySummary {
 }
 
 /** Real money only: transfers between stays are bookkeeping, not cash. */
-const isCash = (p: Payment): boolean => p.method !== "internal";
+const isCash = (p: Payment): boolean => p.method !== "internal" && !p.voidedAt;
 
 function sumBetween(payments: readonly Payment[], kind: Payment["kind"], from: ISODate, to: ISODate): number {
   return payments

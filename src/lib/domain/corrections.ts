@@ -43,6 +43,9 @@ export function voidPayment(data: DormData, input: { paymentId: string; reason: 
   if (isVoided(payment)) fail("Оплата уже отменена");
   if (payment.method === "internal") fail("Перенос между местами отменить нельзя: его сделала система при переселении");
   if (!isOwner && payment.date !== ctx.today) fail("Оплату прошлых дней может отменить только владелец");
+  // its advance may already sit on another bed or be back in the resident's pocket
+  const movedOn = data.payments.some((p) => p.stayId === payment.stayId && p.id !== payment.id && !isVoided(p) && p.date >= payment.date && (p.method === "internal" || p.kind === "refund"));
+  if (payment.kind === "payment" && movedOn) fail("После этой оплаты деньги уже перенесли или вернули — отменить её нельзя");
   const reason = input.reason.trim().replace(/\s+/g, " ").slice(0, REASON_MAX);
   if (reason.length < VOID_REASON_MIN) fail("Укажите причину отмены");
   const voided: Payment = { ...payment, voidedAt: ctx.today, voidedBy: ctx.actor, voidReason: reason };
