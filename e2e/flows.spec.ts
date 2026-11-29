@@ -520,3 +520,29 @@ test("signed in: the owner adds an administrator, sees the password once, takes 
   await expect(page.getByText("admin@company.kz больше не видит общежития")).toBeVisible();
   await expect(page.getByText("В организации · 1")).toBeVisible();
 });
+
+test("signed in: residents move in from a spreadsheet, bad rows are explained and left out", async ({ page }) => {
+  const server = await fakeBackend(page, { organization: { id: 1, name: "ТОО «Общага»" }, data: smallDorm() });
+  await signIn(page, "/residents");
+  await page.getByRole("link", { name: "Импорт жильцов из Excel" }).click();
+  await expect(page.getByRole("heading", { name: "Импорт жильцов", level: 1 })).toBeVisible();
+
+  const csv = [
+    "ФИО;Телефон;Квартира;Дата заселения;Пол",
+    "Сапарова Айгерим;87011112233;2;01.09.2026;Ж",
+    "Касымова Дана;87014445566;1;01.09.2026;Ж",
+  ].join("\r\n");
+  await page.getByLabel("Файл с жильцами").setInputFiles({ name: "zhiltsy.csv", mimeType: "text/csv", buffer: Buffer.from(csv, "utf-8") });
+
+  await expect(page.getByText("Готово к переносу: 1")).toBeVisible();
+  await expect(page.getByText("С ошибками: 1")).toBeVisible();
+  await page.getByText("Строки с ошибками — они не перенесутся").click();
+  await expect(page.getByText("квартира 1 мужская")).toBeVisible();
+  await expect(page.getByText(/В файле нет «Оплачено до» и долга/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Перенести 1 человек" }).click();
+  await expect(page.getByText("Перенесли 1 человек")).toBeVisible();
+  await expect(page).toHaveURL(/\/residents$/);
+  await expect(page.getByText("Сапарова Айгерим").first()).toBeVisible();
+  expect(server.actions[0]).toMatchObject({ name: "importResidents", body: { rows: [expect.objectContaining({ line: 2, gender: "f", phone: "+7 701 111 22 33" })] } });
+});

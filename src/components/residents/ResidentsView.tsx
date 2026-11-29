@@ -1,7 +1,8 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { Search, Users } from "lucide-react";
+import { FileSpreadsheet, Search, Users } from "lucide-react";
+import { AddLink } from "@/components/properties/AddLink";
 import { useDeferredValue, useMemo, useState } from "react";
 import { PageHeader } from "@/components/app/AppShell";
 import { useDormData } from "@/components/app/DormProvider";
@@ -43,7 +44,7 @@ const SORTERS: Record<Sort, (a: ResidentRow, b: ResidentRow) => number> = {
 };
 
 export function ResidentsView() {
-  const { idx, today } = useDormData();
+  const { idx, today, scope } = useDormData();
   const openResident = useResidentLink();
   const [filter, setFilter] = useQueryState<Filter>("f", "all", FILTERS);
   const [sort, setSort] = useQueryState<Sort>("sort", "name", SORTS);
@@ -66,7 +67,9 @@ export function ResidentsView() {
 
   return (
     <div className="animate-rise">
-      <PageHeader eyebrow="Жильцы" isScoped title={`${countLabel(idx.rows.length, PEOPLE)} живут сейчас`} />
+      <PageHeader eyebrow="Жильцы" isScoped title={`${countLabel(idx.rows.length, PEOPLE)} ${livesVerb(idx.rows.length)} сейчас`}>
+        {scope !== "all" && <AddLink href="/residents/import" label="Импорт жильцов из Excel" text="Импорт" icon={<FileSpreadsheet size={16} aria-hidden />} />}
+      </PageHeader>
 
       <div className="grid gap-3">
         <div className="flex flex-wrap gap-2">
@@ -143,4 +146,9 @@ function ResidentTr({ r, today, onOpen }: { r: ResidentRow; today: string; onOpe
       </td>
     </tr>
   );
+}
+
+/** «1 человек живёт», «21 человек живёт», «11 человек живут». */
+function livesVerb(n: number): string {
+  return n % 10 === 1 && n % 100 !== 11 ? "живёт" : "живут";
 }

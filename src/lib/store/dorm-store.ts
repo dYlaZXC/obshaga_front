@@ -18,6 +18,7 @@ import type { DormData, Role } from "@/lib/types";
 import { addBuildings, addProperty, type NewBuildingsInput, type NewPropertyInput } from "@/lib/domain/property-actions";
 import { updateResident, voidPayment, type ResidentEdit } from "@/lib/domain/corrections";
 import * as S from "@/lib/domain/structure-actions";
+import { importResidents, type ImportRow } from "@/lib/domain/import";
 import type { Scope } from "@/lib/domain/scope";
 import { createBuildings, createOrganization, createProperty, fetchSnapshot, postAction, type ApiResult } from "@/lib/live/api";
 import { applyPatch, type Patch } from "@/lib/live/patch";
@@ -81,6 +82,8 @@ interface DormState {
   updateResident: (i: ResidentEdit) => Promise<Result>;
   /** Cancel a payment entered by mistake (admin: today's only). */
   voidPayment: (i: { paymentId: string; reason: string }) => Promise<Result>;
+  /** Moving residents in from a spreadsheet: all rows or none. */
+  importResidents: (rows: ImportRow[]) => Promise<Result>;
   /** Owner only: editing a property after it was created. */
   updateProperty: (i: Parameters<typeof S.updateProperty>[1]) => Promise<Result>;
   updateBuilding: (i: Parameters<typeof S.updateBuilding>[1]) => Promise<Result>;
@@ -276,6 +279,7 @@ export const useDorm = create<DormState>()(
         endBlock: (id) => act("endBlock", { blockId: id }, (d) => A.endBlock(d, id, ctx())),
         setCleaning: (i) => act("setCleaning", i, (d) => A.setCleaning(d, i, ctx())),
         updateResident: (i) => act("updateResident", i, (d) => updateResident(d, i)),
+        importResidents: (rows) => act("importResidents", { rows }, (d) => importResidents(d, { rows }, ctx())),
         updateProperty: (i) => ownerAct("updateProperty", i, (d) => S.updateProperty(d, i)),
         updateBuilding: (i) => ownerAct("updateBuilding", i, (d) => S.updateBuilding(d, i)),
         deleteBuilding: (i) => ownerAct("deleteBuilding", i, (d) => S.deleteBuilding(d, i)),

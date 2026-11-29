@@ -103,6 +103,16 @@ export async function fakeBackend(page: Page, opts: { organization: Organization
     const name = r.request().url().split("/").at(-2)!;
     const b = body(r);
     server.actions.push({ name, body: b });
+    if (name === "importResidents") {
+      const rows = b.rows as { line: number; bedId: string; fullName: string; phone: string; gender: string; checkIn: string; monthlyPrice: number }[];
+      return reply(r, {
+        upsert: {
+          residents: rows.map((x) => ({ id: `imp-${x.line}`, fullName: x.fullName, phone: x.phone, iin: null, gender: x.gender, createdAt: iso(new Date()) })),
+          stays: rows.map((x) => ({ id: `imp-s-${x.line}`, residentId: `imp-${x.line}`, bedId: x.bedId, checkIn: x.checkIn, checkOut: null, monthlyPrice: x.monthlyPrice, endedAt: null, source: "organization", createdBy: "Импорт" })),
+        },
+        remove: {},
+      });
+    }
     if (name === "acceptPayment") {
       const payment = { id: `p-${server.actions.length}`, stayId: b.stayId, residentId: "r-1", amount: b.amount, method: b.method, kind: "payment", date: iso(new Date()), note: null };
       return reply(r, { upsert: { payments: [payment] }, remove: {} });
