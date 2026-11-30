@@ -13,7 +13,7 @@ export type StatusFilter = "all" | BedStatus | Flag;
 export type CapFilter = "all" | "2" | "3" | "4" | "5";
 export type BoardView = "plan" | "calendar" | "building";
 
-export const STATUS_FILTERS: StatusFilter[] = ["all", "free", "booked", "leaving", "busy", "blocked", "debt", "dirty"];
+export const STATUS_FILTERS: StatusFilter[] = ["all", "free", "booked", "leaving", "busy", "blocked", "debt", "dirty", "repair"];
 export const CAP_FILTERS: CapFilter[] = ["all", "2", "3", "4", "5"];
 const VIEWS: BoardView[] = ["plan", "calendar", "building"];
 
@@ -46,6 +46,7 @@ export function useBoardFilters() {
     if (status === "all") return true;
     if (status === "debt") return b.hasDebt;
     if (status === "dirty") return b.isDirty;
+    if (status === "repair") return b.needsRepair;
     return b.status === status;
   };
 

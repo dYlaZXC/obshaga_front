@@ -72,7 +72,7 @@ describe("buildIndex", () => {
     expect(rate).toBeGreaterThan(0.7);
     expect(rate).toBeLessThan(1);
     expect(freeBeds(idx)).toHaveLength(idx.counts.free);
-    expect(occupancyRate({ free: 0, booked: 0, busy: 0, leaving: 0, blocked: 0, total: 0, debt: 0, dirty: 0 })).toBe(0);
+    expect(occupancyRate({ free: 0, booked: 0, busy: 0, leaving: 0, blocked: 0, total: 0, debt: 0, dirty: 0, repair: 0 })).toBe(0);
   });
 
   it("throws on a broken reference", () => {

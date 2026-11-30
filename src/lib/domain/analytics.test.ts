@@ -30,7 +30,7 @@ function tiny(over: Partial<DormData> = {}): DormData {
     payments: [],
     chats: [],
     blocks: [],
-    cleaning: [],
+    cleaning: [], inventory: [],
     ...over,
   };
 }

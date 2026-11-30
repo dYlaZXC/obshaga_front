@@ -13,6 +13,7 @@ import { dateDay, money, relativeDay } from "@/lib/format";
 import { useUi } from "@/lib/store/ui-store";
 import type { BedView } from "@/lib/domain/selectors";
 import { Segmented } from "@/components/ui/Segmented";
+import { InventorySection } from "./InventorySection";
 import { useDorm } from "@/lib/store/dorm-store";
 import { toast } from "@/lib/store/toast-store";
 import type { Gender } from "@/lib/types";
@@ -43,6 +44,7 @@ export function ApartmentSheet({ apartmentId, onClose }: { apartmentId: string; 
             </ul>
           </section>
         ))}
+        <InventorySection apartmentId={apartmentId} rooms={rooms} />
       </div>
     </Sheet>
   );

@@ -2,17 +2,18 @@
  * Deterministic demo data. Dates are relative to `today`, so the demo always
  * looks "live". Replaced by the Django API later — nothing else depends on it.
  */
-import type { Apartment, Bed, Block, Property, Booking, BookingSource, Building, CleaningMark, DormData, Gender, ISODate, Payment, PaymentMethod, Resident, Room, Stay } from "@/lib/types";
+import type { Apartment, Bed, Block, Property, Booking, BookingSource, Building, CleaningMark, DormData, Gender, ISODate, Payment, PaymentMethod, Resident, Room, Stay, InventoryItem } from "@/lib/types";
 import { addDaysISO, addMonthsISO } from "@/lib/domain/dates";
 import { buildChats } from "./chats";
 import { FEMALE_FIRST, feminine, MALE_FIRST, SURNAMES } from "./names";
 import { PRICE_BY_CAPACITY } from "./pricing";
 import { createRng, type Rng } from "./prng";
+import { kitFor } from "@/lib/domain/inventory";
 
 export { PRICE_BY_CAPACITY };
 
 /** Bump when the shape changes: older data in a browser is reseeded. */
-export const DATA_VERSION = 4;
+export const DATA_VERSION = 5;
 
 /** Working assumption for the demo: Сатпаева 12 and 14 are one dorm with two buildings. */
 const PROPERTIES: Property[] = [
@@ -201,6 +202,38 @@ function seedOccupiedBed(c: Ctx, bed: Bed, room: Room, gender: Gender, buildingI
   if (checkOut && checkOut > today && rng.chance(isLeaving ? CHAIN_SHARE : 0.1)) addBooking(c, bed, room, gender, buildingId, checkOut);
 }
 
+const BROKEN_SHARE = 0.025;
+const BROKEN: { condition: InventoryItem["condition"]; note: string }[] = [
+  { condition: "repair", note: "Сломана дверца" },
+  { condition: "repair", note: "Шатается ножка" },
+  { condition: "damaged", note: "Порвана обивка" },
+  { condition: "missing", note: "Не нашли при обходе" },
+  { condition: "repair", note: "Не морозит" },
+];
+
+/** The demo keeps its data in localStorage (~5M chars): inventory only where people look first. */
+const INVENTORY_PROPERTY = "sat";
+
+/** Typical kits in every room and flat of one property, a few things broken or missing. */
+function seedInventory(rng: Rng, allApartments: Apartment[], allRooms: Room[], today: ISODate): InventoryItem[] {
+  const buildingIds = new Set(BUILDINGS.filter((b) => b.propertyId === INVENTORY_PROPERTY).map((b) => b.id));
+  const apartments = allApartments.filter((a) => buildingIds.has(a.buildingId));
+  const aptIds = new Set(apartments.map((a) => a.id));
+  const rooms = allRooms.filter((r) => aptIds.has(r.apartmentId));
+  const out: InventoryItem[] = [];
+  let n = 0;
+  const add = (apartmentId: string, roomId: string | null, name: string, quantity: number) => {
+    const broken = rng.chance(BROKEN_SHARE) ? rng.pick(BROKEN) : null;
+    out.push({
+      id: `i${(++n).toString(36)}`, apartmentId, roomId, name, quantity, condition: broken?.condition ?? "ok", note: broken?.note ?? null,
+      code: null, updatedAt: today, updatedBy: broken ? "Админ · обход" : "Владелец",
+    });
+  };
+  for (const r of rooms) for (const l of kitFor(r.capacity)) add(r.apartmentId, r.id, l.name, l.quantity);
+  for (const a of apartments) for (const l of kitFor("flat")) add(a.id, null, l.name, l.quantity);
+  return out;
+}
+
 export function seed(today: ISODate, seedValue = 20261128, now = `${today}T23:59:59`): DormData {
   const rng = createRng(seedValue);
   let n = 0;
@@ -217,6 +250,7 @@ export function seed(today: ISODate, seedValue = 20261128, now = `${today}T23:59
     else seedFreeBed(c, bed, room, apt.gender, apt.buildingId);
   }
 
-  const data: DormData = { version: DATA_VERSION, seededAt: today, properties: PROPERTIES, buildings: BUILDINGS, apartments, rooms, beds, ...c.out, chats: [] };
+  const inventory = seedInventory(rng, apartments, rooms, today);
+  const data: DormData = { version: DATA_VERSION, seededAt: today, properties: PROPERTIES, buildings: BUILDINGS, apartments, rooms, beds, ...c.out, chats: [], inventory };
   return { ...data, chats: buildChats(data, rng, today, now) };
 }

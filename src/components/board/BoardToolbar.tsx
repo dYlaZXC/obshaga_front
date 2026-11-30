@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarSearch, X } from "lucide-react";
+import { CalendarSearch, Wrench, X } from "lucide-react";
 import { useDormData } from "@/components/app/DormProvider";
 import { BedPip } from "@/components/ui/BedPip";
 import { Segmented } from "@/components/ui/Segmented";
@@ -14,13 +14,13 @@ const OCCUPANCY: BedStatus[] = ["free", "booked", "busy", "leaving", "blocked"];
 
 function filterLabel(s: StatusFilter): string {
   if (s === "all") return "Все места";
-  if (s === "debt" || s === "dirty") return FLAGS[s].label;
+  if (s === "debt" || s === "dirty" || s === "repair") return FLAGS[s].label;
   return STATUS[s].label;
 }
 
 function filterDot(s: StatusFilter): string | undefined {
   if (s === "all") return undefined;
-  if (s === "debt" || s === "dirty") return FLAGS[s].marker;
+  if (s === "debt" || s === "dirty" || s === "repair") return FLAGS[s].marker;
   return STATUS[s].fill;
 }
 
@@ -119,6 +119,10 @@ export function BoardLegend() {
       <li className="inline-flex items-center gap-1.5" title={`${FLAGS.dirty.means}. ${FLAGS.dirty.source}.`}>
         <BedPip status="free" isDirty className="h-3 w-5" />
         {FLAGS.dirty.label} <span className="text-muted">· уголок</span>
+      </li>
+      <li className="inline-flex items-center gap-1.5" title={`${FLAGS.repair.means}. ${FLAGS.repair.source}.`}>
+        <Wrench size={13} className="text-repair" aria-hidden />
+        {FLAGS.repair.label} <span className="text-muted">· ключ</span>
       </li>
     </ul>
   );

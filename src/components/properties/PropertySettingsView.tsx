@@ -7,9 +7,10 @@ import { PageHeader } from "@/components/app/AppShell";
 import { useDormData } from "@/components/app/DormProvider";
 import { Empty } from "@/components/ui/Bits";
 import { Button, IconButton } from "@/components/ui/Button";
-import { Field, Input } from "@/components/ui/Field";
+import { Field, Input, Select } from "@/components/ui/Field";
+import { kitFor, type KitLine, type KitTarget } from "@/lib/domain/inventory";
 import { whyKeepBuilding } from "@/lib/domain/structure-actions";
-import { money } from "@/lib/format";
+import { countLabel, money } from "@/lib/format";
 import { useDorm, type Result } from "@/lib/store/dorm-store";
 import { toast } from "@/lib/store/toast-store";
 import type { Building, DormData, Property } from "@/lib/types";
@@ -41,6 +42,7 @@ export function PropertySettingsView() {
         <PropertyForm key={`${property.id}:${property.name}:${property.city}`} property={property} />
         <Buildings data={data} />
         <Prices data={data} />
+        <Kits key={data.buildings.map((b) => b.id).join()} data={data} />
       </div>
     </div>
   );
@@ -200,3 +202,81 @@ function Prices({ data }: { data: DormData }) {
     </Card>
   );
 }
+
+/** «Инвентарь: наборы»: one kit into every room of a size (or every flat) of a building. */
+function Kits({ data }: { data: DormData }) {
+  const [buildingId, setBuildingId] = useState(data.buildings[0]?.id ?? "");
+  const aptsOf = (id: string) => new Set(data.apartments.filter((a) => a.buildingId === id).map((a) => a.id));
+  const capacitiesOf = (id: string) => {
+    const apts = aptsOf(id);
+    return [...new Set(data.rooms.filter((r) => apts.has(r.apartmentId)).map((r) => r.capacity))].sort((a, b) => a - b);
+  };
+  const aptIds = aptsOf(buildingId);
+  const capacities = capacitiesOf(buildingId);
+  const [target, setTarget] = useState<KitTarget>(capacities[0] ?? "flat");
+  const [lines, setLines] = useState<{ key: number; name: string; qty: string }[]>(() => toLines(kitFor(target)));
+  const [isBusy, setBusy] = useState(false);
+  const places = target === "flat" ? aptIds.size : data.rooms.filter((r) => aptIds.has(r.apartmentId) && r.capacity === target).length;
+
+  const pick = (next: KitTarget) => {
+    setTarget(next);
+    setLines(toLines(kitFor(next)));
+  };
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (isBusy) return;
+    setBusy(true);
+    const r = await useDorm.getState().applyKit({ buildingId, target, lines: lines.map((l) => ({ name: l.name, quantity: Number(l.qty) })) });
+    setBusy(false);
+    if (!r.ok) toast(r.error, "error");
+    else toast(r.added ? `Добавлено вещей: ${r.added}. Что уже было в комнатах — пропустили` : "Всё из набора уже есть", "ok");
+  };
+
+  return (
+    <Card title="Инвентарь: наборы" hint="Типовой набор вещей сразу во все комнаты одного размера или во все квартиры корпуса. Что уже есть, не повторится. Отдельные вещи правятся в карточке квартиры.">
+      <form onSubmit={(e) => void submit(e)} className="grid gap-3">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Корпус">
+            <Select value={buildingId} onChange={(e) => {
+              setBuildingId(e.target.value);
+              // the room sizes differ between buildings
+              pick(capacitiesOf(e.target.value)[0] ?? "flat");
+            }}>
+              {data.buildings.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </Select>
+          </Field>
+          <Field label="Куда">
+            <Select value={String(target)} onChange={(e) => pick(e.target.value === "flat" ? "flat" : Number(e.target.value))}>
+              {capacities.map((c) => <option key={c} value={c}>{c}-местные комнаты</option>)}
+              <option value="flat">Общее в каждой квартире</option>
+            </Select>
+          </Field>
+        </div>
+        <ul className="grid gap-1.5">
+          {lines.map((l, i) => (
+            <li key={l.key} className="flex gap-1.5">
+              <Input aria-label={`Вещь ${i + 1}`} value={l.name} maxLength={60} className="h-9"
+                onChange={(e) => setLines((ls) => ls.map((x) => (x.key === l.key ? { ...x, name: e.target.value } : x)))} />
+              <Input aria-label={`Вещь ${i + 1}: количество`} inputMode="numeric" value={l.qty} className="tnum h-9 w-16"
+                onChange={(e) => setLines((ls) => ls.map((x) => (x.key === l.key ? { ...x, qty: e.target.value.replace(/\D/g, "").slice(0, 2) } : x)))} />
+              <IconButton label={`Убрать «${l.name}» из набора`} className="size-9 shrink-0 text-muted hover:text-debt"
+                onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
+                <Trash2 size={15} />
+              </IconButton>
+            </li>
+          ))}
+        </ul>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="ghost" icon={<Plus size={14} />} onClick={() => setLines((ls) => [...ls, { key: nextKey(), name: "", qty: "1" }])}>Вещь</Button>
+          <Button type="submit" variant="primary" className="ml-auto" disabled={isBusy || lines.length === 0 || places === 0}>
+            {isBusy ? "Добавляем…" : `Добавить в ${countLabel(places, target === "flat" ? ["квартиру", "квартиры", "квартир"] : ["комнату", "комнаты", "комнат"])}`}
+          </Button>
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+let lineSeq = 0;
+const nextKey = () => (lineSeq += 1);
+const toLines = (kit: KitLine[]) => kit.map((l) => ({ key: nextKey(), name: l.name, qty: String(l.quantity) }));

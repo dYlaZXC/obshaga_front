@@ -308,7 +308,7 @@ function RailButton({ label, onClick, children }: { label: string; onClick: () =
 }
 
 function sumCounts(list: (StatusCounts | undefined)[]): StatusCounts {
-  const out: StatusCounts = { free: 0, booked: 0, busy: 0, leaving: 0, blocked: 0, total: 0, debt: 0, dirty: 0 };
+  const out: StatusCounts = { free: 0, booked: 0, busy: 0, leaving: 0, blocked: 0, total: 0, debt: 0, dirty: 0, repair: 0 };
   for (const c of list) if (c) for (const k of Object.keys(out) as (keyof StatusCounts)[]) out[k] += c[k];
   return out;
 }

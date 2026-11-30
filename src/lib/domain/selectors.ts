@@ -2,6 +2,7 @@ import type { Apartment, Bed, BedStatus, Block, Booking, Building, CleaningMark,
 import { computeAccount, groupPaymentsByStay, type Account } from "./billing";
 import { addDaysISO, daysBetween } from "./dates";
 import { bedStatus, coversDay, LEAVING_WINDOW_DAYS } from "./occupancy";
+import { attentionIndex } from "./inventory";
 
 export interface BedView {
   bed: Bed;
@@ -22,6 +23,8 @@ export interface BedView {
   /** Independent layers shown as markers, never as the fill. */
   hasDebt: boolean;
   isDirty: boolean;
+  /** Something in this bed's room, or shared by its flat, is broken or missing. */
+  needsRepair: boolean;
   isArrivalToday: boolean;
   isDepartureToday: boolean;
 }
@@ -35,7 +38,7 @@ export interface ResidentRow {
   totalDebt: number;
 }
 
-export type StatusCounts = Record<BedStatus, number> & { total: number; debt: number; dirty: number };
+export type StatusCounts = Record<BedStatus, number> & { total: number; debt: number; dirty: number; repair: number };
 
 export interface DormIndex {
   today: ISODate;
@@ -49,7 +52,7 @@ export interface DormIndex {
   countsByBuilding: Map<string, StatusCounts>;
 }
 
-const emptyCounts = (): StatusCounts => ({ free: 0, booked: 0, busy: 0, leaving: 0, blocked: 0, total: 0, debt: 0, dirty: 0 });
+const emptyCounts = (): StatusCounts => ({ free: 0, booked: 0, busy: 0, leaving: 0, blocked: 0, total: 0, debt: 0, dirty: 0, repair: 0 });
 
 /** Records on a bed that are still relevant today, in date order. */
 function upcomingByBed<T extends { bedId: string; from: ISODate; until: ISODate | null }>(items: readonly T[], today: ISODate): Map<string, T[]> {
@@ -83,6 +86,7 @@ export function buildIndex(data: DormData, today: ISODate): DormIndex {
   const bookingsByBed = upcomingByBed(data.bookings, today);
   const blocksByBed = upcomingByBed(data.blocks, today);
   const cleaningByBed = new Map(data.cleaning.map((c) => [c.bedId, c]));
+  const attention = attentionIndex(data.inventory);
   const paymentsByStay = groupPaymentsByStay(data.payments);
   const accountByStay = new Map(data.stays.map((s) => [s.id, computeAccount(s, paymentsByStay.get(s.id) ?? [], today)]));
 
@@ -109,6 +113,7 @@ export function buildIndex(data: DormData, today: ISODate): DormIndex {
     const status = bedStatus({ stay, nextBooking: booking, block, today });
     const resident = stay ? (residentById.get(stay.residentId) ?? null) : null;
     const hasDebt = stay ? (debtByResident.get(stay.residentId) ?? 0) > 0 : false;
+    const needsRepair = attention.rooms.has(room.id) || attention.flats.has(apartment.id);
 
     for (const c of [counts, countsByBuilding.get(building.id)]) {
       if (!c) continue;
@@ -116,11 +121,13 @@ export function buildIndex(data: DormData, today: ISODate): DormIndex {
       c.total += 1;
       if (hasDebt) c.debt += 1;
       if (cleaning) c.dirty += 1;
+      if (needsRepair) c.repair += 1;
     }
     return {
       bed, room, apartment, building, stay, resident, booking, bookings, block, cleaning, account, status,
       hasDebt,
       isDirty: cleaning !== null,
+      needsRepair,
       isArrivalToday: booking?.from === today,
       isDepartureToday: stay?.checkOut === today,
     };

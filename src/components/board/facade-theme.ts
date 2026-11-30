@@ -102,7 +102,7 @@ export const SCENES: Record<SceneTime, SceneTheme> = {
 
 /** Other status filters reuse their status hue in the same three steps. */
 const HUE: Record<Exclude<StatusFilter, "all" | "free">, string> = {
-  booked: "#3557d4", leaving: "#c98a12", busy: "#6f6a60", blocked: "#8b867c", debt: "#c2361f", dirty: "#7a5a17",
+  booked: "#3557d4", leaving: "#c98a12", busy: "#6f6a60", blocked: "#8b867c", debt: "#c2361f", dirty: "#7a5a17", repair: "#7a3fb0",
 };
 
 export function rampFor(status: StatusFilter, time: SceneTime): readonly string[] {

@@ -69,6 +69,7 @@ export function deleteBuilding(data: DormData, input: { buildingId: string }): D
     rooms: data.rooms.filter((r) => !rooms.has(r.id)),
     beds: data.beds.filter((b) => !beds.has(b.id)),
     cleaning: data.cleaning.filter((c) => !beds.has(c.bedId)),
+    inventory: data.inventory.filter((i) => !apts.has(i.apartmentId)),
   };
 }
 

@@ -18,7 +18,7 @@ function dorm(): DormData {
       { id: "r3", apartmentId: "a2", index: 1, capacity: 2, price: 60_000 },
     ],
     beds: ["r1", "r2", "r3"].flatMap((r) => [1, 2].map((i) => ({ id: `${r}-${i}`, roomId: r, index: i }))),
-    residents: [], stays: [], bookings: [], payments: [], chats: [], blocks: [], cleaning: [],
+    residents: [], stays: [], bookings: [], payments: [], chats: [], blocks: [], cleaning: [], inventory: [],
   };
 }
 

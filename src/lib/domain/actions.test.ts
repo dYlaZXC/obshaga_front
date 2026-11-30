@@ -47,7 +47,7 @@ function fixture(): DormData {
     payments: [],
     chats: [],
     blocks: [],
-    cleaning: [],
+    cleaning: [], inventory: [],
   };
 }
 

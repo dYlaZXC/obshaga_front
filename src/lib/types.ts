@@ -153,6 +153,27 @@ export interface Chat {
   messages: ChatMessage[];
 }
 
+/** What a thing in a room is like; anything but "ok" means the flat needs attention. */
+export type ItemCondition = "ok" | "damaged" | "repair" | "missing";
+
+/**
+ * A thing in a flat: in a room (wardrobe, bed, desk) or shared by the flat
+ * (`roomId` null: fridge, stove). Counted, with its condition.
+ */
+export interface InventoryItem {
+  id: string;
+  apartmentId: string;
+  roomId: string | null;
+  name: string;
+  quantity: number;
+  condition: ItemCondition;
+  note: string | null;
+  /** Accounting number, when the owner keeps one. */
+  code: string | null;
+  updatedAt: ISODate;
+  updatedBy: string;
+}
+
 export interface DormData {
   version: number;
   seededAt: ISODate;
@@ -168,4 +189,5 @@ export interface DormData {
   chats: Chat[];
   blocks: Block[];
   cleaning: CleaningMark[];
+  inventory: InventoryItem[];
 }

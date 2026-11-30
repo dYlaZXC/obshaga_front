@@ -42,7 +42,7 @@ export const STATUS: Record<BedStatus, StatusMeta> = {
   },
 };
 
-export type Flag = "debt" | "dirty";
+export type Flag = "debt" | "dirty" | "repair";
 
 /** Independent layers: shown as markers on top of any occupancy. */
 export const FLAGS: Record<Flag, Omit<StatusMeta, "fill"> & { marker: string }> = {
@@ -53,6 +53,10 @@ export const FLAGS: Record<Flag, Omit<StatusMeta, "fill"> & { marker: string }> 
   dirty: {
     label: "Нужна уборка", badge: "bg-dirty-tint text-dirty", text: "text-dirty", shape: "уголок сверху", marker: "bg-dirty",
     means: "Место не готово к заезду", source: "Отметка об уборке: ставится при выезде или вручную",
+  },
+  repair: {
+    label: "Нужен ремонт", badge: "bg-repair-tint text-repair", text: "text-repair", shape: "гаечный ключ на квартире", marker: "bg-repair",
+    means: "В комнате или в квартире что-то сломано, повреждено или пропало", source: "Инвентарь квартиры: состояние вещей",
   },
 };
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
+import { Wrench } from "lucide-react";
 import { Fragment, type CSSProperties } from "react";
 import { useDormData } from "@/components/app/DormProvider";
 import { BedPip } from "@/components/ui/BedPip";
@@ -66,6 +67,7 @@ export function describeApartment(beds: BedView[]): string {
   const dirty = beds.filter((b) => b.isDirty).length;
   if (debt) parts.push(`долг ${debt}`);
   if (dirty) parts.push(`нужна уборка ${dirty}`);
+  if (beds.some((b) => b.needsRepair)) parts.push("нужен ремонт");
   return `Квартира ${apt.number}, ${apt.gender === "f" ? "женская" : "мужская"}: ${parts.join(", ")}`;
 }
 
@@ -97,7 +99,10 @@ function ApartmentTile({ beds, matches, isFiltered }: { beds: BedView[]; matches
       )}>
       <span className="flex items-center justify-between gap-2">
         <span className={cn("tnum text-[11px] font-semibold @[120px]:text-xs", isFiltered && !hasMatch ? "text-faint" : "text-ink-2")}>{apt.number}</span>
-        <span aria-hidden className={cn("text-[9.5px] font-semibold", apt.gender === "f" ? "text-[#b0527a]" : "text-booked/70")}>{apt.gender === "f" ? "Ж" : "М"}</span>
+        <span aria-hidden className="flex items-center gap-1">
+          {beds.some((b) => b.needsRepair) && <Wrench size={10} className="text-repair" />}
+          <span className={cn("text-[9.5px] font-semibold", apt.gender === "f" ? "text-[#b0527a]" : "text-booked/70")}>{apt.gender === "f" ? "Ж" : "М"}</span>
+        </span>
       </span>
       <span className="grid gap-[3px]">
         {rooms.map((room) => (

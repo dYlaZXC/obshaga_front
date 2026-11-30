@@ -568,3 +568,29 @@ test("signed in: residents move in from a spreadsheet, bad rows are explained an
   await expect(page.getByText("Сапарова Айгерим").first()).toBeVisible();
   expect(server.actions[0]).toMatchObject({ name: "importResidents", body: { rows: [expect.objectContaining({ line: 2, gender: "f", phone: "+7 701 111 22 33" })] } });
 });
+
+test("inventory: staff mark a broken thing, the board shows the flat under «Нужен ремонт», the owner adds a TV everywhere", async ({ page }) => {
+  await unlock(page, "/board");
+  // a flat with nothing broken yet
+  const tile = page.getByRole("button", { name: /^Квартира \d+, (мужская|женская): свободно/ }).filter({ hasNotText: "нужен ремонт" }).first();
+  const label = (await tile.getAttribute("aria-label"))!;
+  const number = label.match(/^Квартира (\d+)/)![1];
+  await tile.click();
+  const sheet = page.getByRole("dialog", { name: `Квартира ${number}` });
+  await expect(sheet.getByRole("heading", { name: "Инвентарь" })).toBeVisible();
+
+  await sheet.getByLabel("Шкаф: состояние").first().selectOption("repair");
+  await sheet.getByLabel("Шкаф: что случилось").first().fill("Сломана дверца");
+  await sheet.getByRole("button", { name: "Сохранить" }).first().click();
+  await expect(sheet.getByText(/требует внимания: \d+/)).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: /^Нужен ремонт/ }).click();
+  await expect(page.getByRole("button", { name: new RegExp(`^Квартира ${number}, .*нужен ремонт`) }).first()).toBeVisible();
+
+  await page.goto("/properties/edit");
+  await page.getByRole("button", { name: "Вещь", exact: true }).click();
+  await page.getByLabel(/^Вещь \d+$/).last().fill("Телевизор");
+  await page.getByRole("button", { name: /^Добавить в \d+ комнат/ }).click();
+  await expect(page.getByText(/^Добавлено вещей: \d+/)).toBeVisible();
+});

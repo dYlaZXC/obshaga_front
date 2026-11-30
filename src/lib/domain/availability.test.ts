@@ -20,7 +20,7 @@ const block = (over: Partial<Block>): Block => ({
 function data(over: Partial<DormData>): DormData {
   return {
     version: 2, seededAt: TODAY, properties: [], buildings: [], apartments: [], rooms: [], beds: [], residents: [{ id: "r1", fullName: "Петров Иван", phone: "", iin: null, gender: "m", createdAt: TODAY }],
-    stays: [], bookings: [], payments: [], chats: [], blocks: [], cleaning: [], ...over,
+    stays: [], bookings: [], payments: [], chats: [], blocks: [], cleaning: [], inventory: [], ...over,
   };
 }
 

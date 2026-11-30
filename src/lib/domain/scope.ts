@@ -55,5 +55,6 @@ export function scopeToProperties(data: DormData, propertyIds: readonly string[]
     chats: data.chats.filter((c) => residentIds.has(c.residentId)),
     blocks: data.blocks.filter((b) => bedIds.has(b.bedId)),
     cleaning: data.cleaning.filter((c) => bedIds.has(c.bedId)),
+    inventory: data.inventory.filter((i) => aptIds.has(i.apartmentId)),
   };
 }

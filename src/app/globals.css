@@ -30,6 +30,8 @@
   --color-blocked: #8b867c;
   --color-dirty: #7a5a17; /* housekeeping marker + text (≥4.5:1 on its tint) */
   --color-dirty-tint: #f2e9d4;
+  --color-repair: #7a3fb0; /* something in the room needs fixing (≥4.5:1 on its tint) */
+  --color-repair-tint: #efe6f8;
   --color-debt-tint: #f9e0da;
 
   --radius-xs: 4px;

@@ -4,7 +4,7 @@ import { applyPatch } from "./patch";
 
 const empty = (): DormData => ({
   version: 0, seededAt: "2026-11-29", properties: [], buildings: [], apartments: [], rooms: [], beds: [],
-  residents: [], stays: [], bookings: [], payments: [], chats: [], blocks: [], cleaning: [],
+  residents: [], stays: [], bookings: [], payments: [], chats: [], blocks: [], cleaning: [], inventory: [],
 });
 
 const stay = (id: string, checkOut: string | null = null) => ({

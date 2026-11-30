@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiBase, forgetTokens, signInWithPassword } from "@/lib/live/django";
 import { DJANGO_LOGIN, stubLocalStorage } from "@/lib/live/test-env";
-import { useDorm } from "./dorm-store";
+import { useDorm, withAllCollections } from "./dorm-store";
 import { useSession } from "./session-store";
 import { useToasts } from "./toast-store";
 
@@ -191,5 +191,15 @@ describe("toasts", () => {
     expect(list.map((x) => x.text)).toEqual(["b", "c", "d"]);
     t.dismiss(list[0].id);
     expect(useToasts.getState().toasts).toHaveLength(2);
+  });
+});
+
+describe("withAllCollections", () => {
+  it("fills lists an older backend does not send yet", () => {
+    const old = { ...useDorm.getState().data! } as Record<string, unknown>;
+    delete old.inventory;
+    const fixed = withAllCollections(old as never);
+    expect(fixed.inventory).toEqual([]);
+    expect(withAllCollections(fixed)).toBe(fixed);
   });
 });

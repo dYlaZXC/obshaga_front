@@ -19,6 +19,7 @@ import { addBuildings, addProperty, type NewBuildingsInput, type NewPropertyInpu
 import { updateResident, voidPayment, type ResidentEdit } from "@/lib/domain/corrections";
 import * as S from "@/lib/domain/structure-actions";
 import { importResidents, type ImportRow } from "@/lib/domain/import";
+import * as I from "@/lib/domain/inventory";
 import type { Scope } from "@/lib/domain/scope";
 import { createBuildings, createOrganization, createProperty, fetchSnapshot, postAction, type ApiResult } from "@/lib/live/api";
 import { applyPatch, type Patch } from "@/lib/live/patch";
@@ -82,6 +83,12 @@ interface DormState {
   updateResident: (i: ResidentEdit) => Promise<Result>;
   /** Cancel a payment entered by mistake (admin: today's only). */
   voidPayment: (i: { paymentId: string; reason: string }) => Promise<Result>;
+  /** Inventory: anyone marks a condition; the owner adds, removes and fills buildings from a kit. */
+  updateItem: (i: I.ItemEdit) => Promise<Result>;
+  addItem: (i: I.NewItem) => Promise<Result>;
+  removeItem: (i: { itemId: string }) => Promise<Result>;
+  /** On success, how many things were added (rooms that had them are skipped). */
+  applyKit: (i: I.KitInput) => Promise<{ ok: true; added: number } | { ok: false; error: string }>;
   /** Moving residents in from a spreadsheet: all rows or none. */
   importResidents: (rows: ImportRow[]) => Promise<Result>;
   /** Owner only: editing a property after it was created. */
@@ -124,7 +131,17 @@ const safeStorage: StateStorage = {
   },
 };
 
-const ARRAY_KEYS = ["properties", "buildings", "apartments", "rooms", "beds", "residents", "stays", "bookings", "payments", "chats", "blocks", "cleaning"] as const;
+const ARRAY_KEYS = ["properties", "buildings", "apartments", "rooms", "beds", "residents", "stays", "bookings", "payments", "chats", "blocks", "cleaning", "inventory"] as const;
+
+/**
+ * A backend one release behind may not send a newer collection yet (e.g.
+ * `inventory`): treat a missing list as empty instead of breaking every screen.
+ */
+export function withAllCollections(d: DormData): DormData {
+  const o = d as unknown as Record<string, unknown>;
+  const missing = ARRAY_KEYS.filter((k) => !Array.isArray(o[k]));
+  return missing.length ? { ...d, ...Object.fromEntries(missing.map((k) => [k, []])) } : d;
+}
 
 /** Cheap structural check: a blob with the right version but wrong shape is reseeded. */
 function isDormData(d: unknown): d is DormData {
@@ -256,7 +273,7 @@ export const useDorm = create<DormState>()(
             return;
           }
           const { data, organization, role } = r.value;
-          set({ live: { status: "ready", data, organization, error: null, loadedAt: Date.now() }, ...(role ? { role } : {}) });
+          set({ live: { status: "ready", data: data ? withAllCollections(data) : null, organization, error: null, loadedAt: Date.now() }, ...(role ? { role } : {}) });
         },
         dropLive: () => set({ live: LIVE_IDLE }),
         startOrganization: async (name) => {
@@ -280,6 +297,16 @@ export const useDorm = create<DormState>()(
         setCleaning: (i) => act("setCleaning", i, (d) => A.setCleaning(d, i, ctx())),
         updateResident: (i) => act("updateResident", i, (d) => updateResident(d, i)),
         importResidents: (rows) => act("importResidents", { rows }, (d) => importResidents(d, { rows }, ctx())),
+        updateItem: (i) => act("updateItem", i, (d) => I.updateItem(d, i, ctx())),
+        addItem: (i) => ownerAct("addItem", i, (d) => I.addItem(d, i, ctx())),
+        removeItem: (i) => ownerAct("removeItem", i, (d) => I.removeItem(d, i)),
+        applyKit: async (i) => {
+          const before = (isDemoActive(get()) ? get().data : get().live.data)?.inventory.length ?? 0;
+          const r = await ownerAct("applyKit", i, (d) => I.applyKit(d, i, ctx()).data);
+          if (!r.ok) return r;
+          const after = (isDemoActive(get()) ? get().data : get().live.data)?.inventory.length ?? 0;
+          return { ok: true, added: after - before };
+        },
         updateProperty: (i) => ownerAct("updateProperty", i, (d) => S.updateProperty(d, i)),
         updateBuilding: (i) => ownerAct("updateBuilding", i, (d) => S.updateBuilding(d, i)),
         deleteBuilding: (i) => ownerAct("deleteBuilding", i, (d) => S.deleteBuilding(d, i)),
