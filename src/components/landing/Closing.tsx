@@ -1,51 +1,31 @@
 import { ArrowRight } from "lucide-react";
-import { Logo } from "@/components/app/Logo";
-import { cn } from "@/lib/cn";
 import { CtaLink } from "./CtaLink";
+import { FacadeArt } from "./FacadeArt";
 
-const CELLS = 7 * 22;
-
-/** Pips that fill up one after another, as a dorm does by September. */
-function FillingMosaic() {
-  return (
-    <div aria-hidden className="grid grid-cols-[repeat(22,1fr)] gap-1.5 opacity-90 [mask-image:linear-gradient(to_right,transparent,black_30%)]">
-      {Array.from({ length: CELLS }, (_, i) => {
-        const v = Math.abs((Math.sin(i * 12.9898) * 43758.5453) % 1);
-        const tone = v < 0.12 ? "bg-free" : v < 0.17 ? "bg-leaving" : v < 0.22 ? "bg-booked" : "bg-paper/20";
-        return (
-          <span key={i} style={{ animationDelay: `${(i % 22) * 60 + Math.floor(i / 22) * 40}ms` }}
-            className={cn("fill-in aspect-[3/4] rounded-[3px]", tone)} />
-        );
-      })}
-    </div>
-  );
-}
-
+/** The night facade: the one dark place of the page, and the way into the demo. */
 export function Closing() {
   return (
-    <>
-      <section aria-labelledby="cta-title" className="relative overflow-hidden bg-ink text-paper">
-        <div className="mx-auto grid max-w-[1240px] items-center gap-12 px-5 py-24 md:px-8 lg:grid-cols-[1fr_1.1fr] lg:py-28">
-          <div className="reveal">
-            <h2 id="cta-title" className="display text-[clamp(2rem,1.2rem+2.6vw,3.4rem)] leading-[1.05] font-medium">
-              Посмотрите на живом примере
-            </h2>
-            <p className="mt-5 max-w-md text-[16px] leading-relaxed text-paper/70">
-              Три общежития и почти 3000 мест: жильцы, брони, долги и чаты уже внутри. Без регистрации — нажмите и смотрите.
-            </p>
-            <div className="mt-9 flex flex-wrap gap-3">
-              <CtaLink href="/demo" look="light" icon={<ArrowRight size={17} className="transition-transform group-hover:translate-x-0.5" aria-hidden />}>Открыть демо</CtaLink>
-              <CtaLink href="/signin" look="ghostLight">Войти</CtaLink>
-            </div>
+    <section aria-labelledby="cta-title" className="relative overflow-hidden bg-[linear-gradient(to_bottom,#141a28,#2a3350)] text-paper">
+      <div className="mx-auto grid max-w-[1320px] items-end gap-10 px-5 pt-24 md:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:pt-28">
+        <div className="reveal pb-16 lg:pb-28">
+          <p className="eyebrow text-paper/50">Живое демо</p>
+          <h2 id="cta-title" className="display mt-4 text-[clamp(2.1rem,1.2rem+3vw,4rem)] leading-[1.02] font-medium">
+            Зайдите в общежитие, где уже живут
+          </h2>
+          <p className="mt-5 max-w-md text-[16px] leading-relaxed text-paper/70">
+            Три общежития с жильцами, бронями, долгами и чатами. Без регистрации: нажмите и попробуйте заселить, принять оплату, выселить.
+          </p>
+          <div className="mt-9 flex flex-wrap gap-3">
+            <CtaLink href="/demo" look="light" icon={<ArrowRight size={17} className="transition-transform group-hover:translate-x-0.5" aria-hidden />}>Открыть демо</CtaLink>
+            <CtaLink href="/signin" look="ghostLight">Войти</CtaLink>
           </div>
-          <FillingMosaic />
+          <div className="mt-8 flex gap-5 text-[12.5px] text-paper/60">
+            <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-[2px] bg-[#52cf9c] shadow-[0_0_8px_#52cf9c]" />есть свободные места</span>
+            <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-[2px] bg-[#f2c46d]" />живут</span>
+          </div>
         </div>
-      </section>
-
-      <footer className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-4 px-5 py-10 text-[13px] text-muted md:px-8">
-        <Logo />
-        <span>© {2026} Общага — управление общежитием</span>
-      </footer>
-    </>
+        <FacadeArt hasSky={false} className="block h-auto w-full max-w-[640px] justify-self-end" />
+      </div>
+    </section>
   );
 }

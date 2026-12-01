@@ -26,7 +26,8 @@ const PATTERN = [
 
 const LIGHT = { g: "#52cf9c", w: "#f2c46d", ".": "#2b3142" } as const;
 
-export function FacadeArt({ className }: { className?: string }) {
+/** `hasSky={false}` when the section behind already paints the night. */
+export function FacadeArt({ className, hasSky = true }: { className?: string; hasSky?: boolean }) {
   const floorH = (H - 34) / FLOORS;
   const colW = (W - 24) / COLS;
   return (
@@ -40,7 +41,7 @@ export function FacadeArt({ className }: { className?: string }) {
           <feGaussianBlur stdDeviation="3.2" />
         </filter>
       </defs>
-      <rect width="320" height="250" fill="url(#fa-sky)" />
+      {hasSky && <rect width="320" height="250" fill="url(#fa-sky)" />}
       {[[30, 24], [92, 14], [180, 30], [262, 18], [288, 52], [140, 46], [228, 60]].map(([x, y], i) => (
         <circle key={i} cx={x} cy={y} r={i % 3 ? 0.9 : 1.3} fill="#e8ecf8" className="motion-safe:animate-twinkle" style={{ animationDelay: `${i * 0.7}s` }} />
       ))}

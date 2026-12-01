@@ -1,111 +1,98 @@
-import { BellRing, Building2, CalendarRange, Crown, MessageCircle, UserCog, Wallet } from "lucide-react";
+import { Building2, Crown, Home, LayoutGrid, MessageCircle, Smartphone, UserCog, Users } from "lucide-react";
 import type { ReactNode } from "react";
-import { BedPip } from "@/components/ui/BedPip";
 import { cn } from "@/lib/cn";
-import type { BedStatus } from "@/lib/types";
-import { FacadeArt } from "./FacadeArt";
+import { countMatching, sampleBuilding } from "@/lib/landing/sample";
+import { SampleTile } from "./sample-ui";
 
-const LEGEND: { status: BedStatus; label: string; hasDebt?: boolean }[] = [
-  { status: "free", label: "Свободно" },
-  { status: "booked", label: "Бронь" },
-  { status: "busy", label: "Занято" },
-  { status: "leaving", label: "Скоро выезд" },
-  { status: "blocked", label: "Не сдаётся" },
-  { status: "busy", label: "Долг", hasDebt: true },
+/** «Возможности»: everything around the board, as a bento of small app pieces. */
+
+const PROPERTIES = [
+  { name: "Общежитие на Сатпаева", beds: "1 200 мест", share: 91 },
+  { name: "Студгородок, корпуса 1–4", beds: "860 мест", share: 84 },
+  { name: "Дом на Абая", beds: "140 мест", share: 76 },
+];
+
+const PHONE_BUILDING = sampleBuilding(6, 2, 5);
+const PHONE_NAV = [
+  { icon: Home, label: "Главная" },
+  { icon: LayoutGrid, label: "Шахматка", isActive: true },
+  { icon: Users, label: "Жильцы" },
+  { icon: MessageCircle, label: "Чаты" },
 ];
 
 export function Features() {
   return (
-    <section id="features" aria-labelledby="features-title" className="mx-auto max-w-[1240px] scroll-mt-20 px-5 pb-28 md:px-8">
-      <div className="reveal mb-12 grid gap-4 md:grid-cols-[1fr_1fr] md:items-end">
-        <h2 id="features-title" className="display text-[clamp(1.9rem,1.2rem+2.2vw,3.1rem)] leading-[1.08] font-medium">
-          Всё общежитие —<br />как на ладони
-        </h2>
-        <p className="max-w-md text-[16px] leading-relaxed text-ink-2 md:justify-self-end">
-          Вместо тетради, Excel и сотни чатов — одно окно, где у каждой кровати есть статус, у каждого жильца — срок, а у каждого долга — напоминание.
-        </p>
-      </div>
+    <section id="features" aria-labelledby="features-title" className="mx-auto max-w-[1320px] scroll-mt-20 px-5 py-24 md:px-8 lg:py-28">
+      <h2 id="features-title" className="reveal display max-w-3xl text-[clamp(1.9rem,1.1rem+2.4vw,3.3rem)] leading-[1.05] font-medium">
+        Одно окно на все общежития
+      </h2>
 
-      <div className="grid gap-4 lg:grid-cols-6">
-        <Card className="lg:col-span-4" icon={<CalendarRange size={18} />} title="Шахматка мест"
-          text="Этажи, квартиры, комнаты и кровати. Свободные места на нужные даты находятся одним фильтром — «с 1 сентября по 31 мая».">
-          <div className="mt-6 grid gap-5 md:grid-cols-[1fr_auto] md:items-end">
-            <ul className="grid grid-cols-2 gap-x-6 gap-y-2.5 sm:grid-cols-3">
-              {LEGEND.map((l) => (
-                <li key={l.label} className="flex items-center gap-2.5 text-[13.5px]">
-                  <BedPip status={l.status} hasDebt={l.hasDebt} className="h-4 w-3" />
-                  {l.label}
-                </li>
-              ))}
-            </ul>
-            <div className="rounded-md border border-line bg-paper/60 px-4 py-3 text-[13px]">
-              <div className="text-muted">Свободно на срок</div>
-              <div className="mt-0.5 font-medium">1 сен — 31 мая · <span className="text-free">23 места</span></div>
-            </div>
-          </div>
+      <div className="mt-12 grid gap-4 lg:grid-cols-6">
+        <Card className="lg:col-span-4" icon={<Building2 size={18} />} title="Несколько объектов и корпусов"
+          text="Владелец видит все общежития сразу: заполняемость, долги, свободные места. Корпус добавляется по описанию — шахматка строится сама.">
+          <ul className="mt-6 grid gap-3">
+            {PROPERTIES.map((p) => (
+              <li key={p.name} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 text-[13.5px]">
+                <span className="truncate font-medium">{p.name}</span>
+                <span className="tnum text-muted">{p.beds} · <b className="font-semibold text-ink">{p.share}%</b></span>
+                <span className="col-span-2 h-1.5 overflow-hidden rounded-full bg-paper-2" role="meter" aria-label={`Заполнено: ${p.name}`} aria-valuenow={p.share} aria-valuemin={0} aria-valuemax={100}>
+                  <span className="block h-full rounded-full bg-busy" style={{ width: `${p.share}%` }} />
+                </span>
+              </li>
+            ))}
+          </ul>
         </Card>
 
-        <article className="reveal relative flex flex-col overflow-hidden rounded-xl bg-[#141a28] text-paper lg:col-span-2 lg:row-span-2">
-          <div className="relative aspect-[32/25] lg:aspect-auto lg:min-h-[300px] lg:flex-1">
-            <FacadeArt className="absolute inset-0 h-full w-full" />
-            <div aria-hidden className="absolute top-[12%] left-[7%] w-[150px] rounded-md bg-surface p-2.5 text-[11px] text-ink shadow-float">
-              <div className="flex justify-between font-semibold"><span>Кв. 24</span><span className="text-booked">М</span></div>
-              <div className="mt-1.5 flex gap-[3px]">
-                <span className="h-3 w-2 rounded-[2px] border-[1.5px] border-free bg-free-tint" />
-                <span className="h-3 w-2 rounded-[2px] border-[1.5px] border-free bg-free-tint" />
-                <span className="h-3 w-2 rounded-[2px] bg-busy" /><span className="h-3 w-2 rounded-[2px] bg-busy" />
-              </div>
-              <div className="mt-1.5 text-muted">Свободно <b className="text-free">2</b> · оплатили 2 из 2</div>
-            </div>
+        <article className="reveal flex flex-col items-center overflow-hidden rounded-xl bg-ink px-6 pt-7 text-paper lg:col-span-2 lg:row-span-3">
+          <div className="self-start">
+            <div className="flex items-center gap-2 text-paper/60"><Smartphone size={18} aria-hidden /><span className="eyebrow text-paper/60">С телефона</span></div>
+            <h3 className="mt-3 text-[19px] font-semibold">Администратор с телефоном в руке</h3>
+            <p className="mt-2 text-[14.5px] leading-relaxed text-paper/70">Заселить, принять оплату, отметить уборку — прямо в коридоре.</p>
           </div>
-          <div className="p-6 pt-5">
-            <div className="flex items-center gap-2 text-paper/60"><Building2 size={18} aria-hidden /><span className="eyebrow text-paper/60">Здание</span></div>
-            <h3 className="mt-3 text-[19px] font-semibold">Корпус с улицы</h3>
-            <p className="mt-2 text-[14.5px] leading-relaxed text-paper/70">
-              Окна светятся зелёным там, где есть свободные места. Наведите на окно — увидите квартиру, жильцов и кто оплатил.
-            </p>
-            <div className="mt-5 flex gap-4 text-[12.5px] text-paper/70">
-              <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-[2px] bg-[#52cf9c] shadow-[0_0_8px_#52cf9c]" />свободно</span>
-              <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-[2px] bg-[#f2c46d]" />живут</span>
+          <div aria-hidden className="mt-auto w-[250px] max-w-full translate-y-px pt-8 rounded-t-[34px] border-[6px] border-b-0 border-[#2c2b27] bg-paper p-3 pb-0 text-ink">
+            <div className="mx-auto mb-3 h-1.5 w-16 rounded-full bg-ink/15" />
+            <div className="text-[13px] font-semibold">Шахматка</div>
+            <div className="mt-2 grid grid-cols-3 gap-1 text-center text-[10px]">
+              <span className="rounded bg-free-tint py-1 font-semibold text-free">{countMatching(PHONE_BUILDING, "free")} своб.</span>
+              <span className="rounded bg-booked-tint py-1 font-semibold text-booked">{countMatching(PHONE_BUILDING, "booked")} бронь</span>
+              <span className="rounded bg-debt-tint py-1 font-semibold text-debt">{countMatching(PHONE_BUILDING, "debt")} долг</span>
+            </div>
+            <div className="mt-2 grid gap-1">
+              {PHONE_BUILDING.map((row) => (
+                <div key={row[0].floor} className="grid grid-cols-2 gap-1">
+                  {row.map((apt) => <SampleTile key={apt.number} apt={apt} pipClass="w-[9px]" />)}
+                </div>
+              ))}
+            </div>
+            <div className="mt-3 grid grid-cols-4 border-t border-line pt-2 pb-3 text-[9.5px]">
+              {PHONE_NAV.map(({ icon: Icon, label, isActive }) => (
+                <span key={label} className={cn("grid justify-items-center gap-0.5", isActive ? "font-semibold text-ink" : "text-muted")}><Icon size={14} />{label}</span>
+              ))}
             </div>
           </div>
         </article>
 
-        <Card className="lg:col-span-2" icon={<Wallet size={18} />} title="Кто не заплатил — видно сразу"
-          text="Долги, авансы и поступления за месяц. Для владельца — по всем объектам.">
-          <ul className="mt-5 grid gap-2 text-[13.5px]">
-            {[["Смагулова К.", "90 000 ₸", "59 дней"], ["Галиева С.", "76 000 ₸", "58 дней"]].map(([n, sum, days]) => (
-              <li key={n} className="flex items-center justify-between gap-3 rounded-md bg-paper/70 px-3 py-2">
-                <span className="truncate font-medium">{n}</span>
-                <span className="tnum shrink-0 text-debt">{sum} · {days}</span>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-3 inline-flex items-center gap-1.5 rounded-sm border border-line px-2.5 py-1.5 text-[12.5px] font-medium">
-            <BellRing size={13} aria-hidden />Напомнить всем в WhatsApp
-          </div>
-        </Card>
-
-        <Card className="lg:col-span-2" icon={<MessageCircle size={18} />} title="WhatsApp жильцов в одном окне"
-          text="Переписка привязана к жильцу и месту. Не нужно искать, кто такой «+7 705…».">
-          <div className="mt-5 grid gap-2 text-[13.5px]">
-            <p className="max-w-[85%] rounded-[14px] rounded-bl-[4px] bg-paper-2 px-3 py-2">Здравствуйте! Можно продлить до июня?</p>
-            <p className="max-w-[85%] justify-self-end rounded-[14px] rounded-br-[4px] bg-ink px-3 py-2 text-paper">Продлили до 30 июня. Оплата — 90 000 ₸ через Kaspi</p>
-          </div>
-        </Card>
-
-        <Card className="lg:col-span-3" icon={<Crown size={18} />} title="Владелец и администраторы"
-          text="Владелец видит все объекты, деньги и аналитику. Администратор — только своё общежитие: заселяет, принимает оплаты, отвечает жильцам.">
+        <Card className="lg:col-span-2" icon={<Crown size={18} />} title="Владелец и администраторы"
+          text="Администратору — только его общежития. Деньги и сотрудники — у владельца.">
           <div className="mt-5 grid grid-cols-2 gap-2 text-[13px]">
-            <RoleTile icon={<Crown size={15} />} name="Владелец" items={["Все объекты", "Деньги и долги", "Аналитика"]} />
-            <RoleTile icon={<UserCog size={15} />} name="Администратор" items={["Своё общежитие", "Заселение и оплаты", "Чаты"]} />
+            <RoleTile icon={<Crown size={15} />} name="Владелец" items={["Все объекты", "Деньги", "Сотрудники"]} />
+            <RoleTile icon={<UserCog size={15} />} name="Админ" items={["Свои общежития", "Заселение", "Оплаты"]} />
           </div>
         </Card>
 
-        <Card className="lg:col-span-3" title="Сделано для Казахстана"
-          text="Тенге, ИИН жильцов, Kaspi и наличные, мужские и женские квартиры, подъезды и микрорайоны — всё, как устроены общежития здесь.">
+        <Card className="lg:col-span-2" icon={<MessageCircle size={18} />} title="Переписка с жильцами"
+          text="Сообщения привязаны к жильцу и его месту, напоминания — по шаблону.">
+          <div className="mt-5 grid gap-2 text-[13px]">
+            <p className="max-w-[88%] rounded-[14px] rounded-bl-[4px] bg-paper-2 px-3 py-2">Здравствуйте! Можно продлить до июня?</p>
+            <p className="max-w-[88%] justify-self-end rounded-[14px] rounded-br-[4px] bg-ink px-3 py-2 text-paper">Продлили до 30 июня. Оплата — 45 000 ₸</p>
+          </div>
+          <span className="mt-4 inline-block rounded-full bg-leaving-tint px-2.5 py-1 text-[12px] font-medium text-leaving-ink">Отправка через WhatsApp — скоро</span>
+        </Card>
+
+        <Card className="lg:col-span-4" title="Сделано для Казахстана"
+          text="Тенге, ИИН, Kaspi и наличные, мужские и женские квартиры, подъезды и корпуса — как устроены общежития здесь.">
           <ul className="mt-5 flex flex-wrap gap-2 text-[13px] font-medium">
-            {["Kaspi", "Наличные", "Переводы", "ИИН", "₸", "М / Ж квартиры", "Несколько корпусов"].map((t) => (
+            {["₸", "ИИН", "Kaspi", "Наличные", "Переводы", "М / Ж квартиры", "Подъезды и корпуса", "Импорт из Excel"].map((t) => (
               <li key={t} className="rounded-full border border-line bg-paper/60 px-3 py-1.5">{t}</li>
             ))}
           </ul>

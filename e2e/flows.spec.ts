@@ -424,8 +424,21 @@ test("sidebar folds to a rail of icons, remembers it, and unfolds with [", async
 test("landing: explains the product and opens the demo without an account", async ({ page }) => {
   await page.goto("/");
   await page.evaluate(() => localStorage.clear());
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Каждое\s*место —\s*на своём месте/);
-  await expect(page.getByRole("heading", { name: "Шахматка мест" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Каждое место\.\s*Каждый жилец\.\s*Всё под контролем\./);
+
+  // the board on the landing can be tried: a filter, then a flat's card
+  const board = page.locator("#board");
+  const debt = board.getByRole("button", { name: /^Долг/ });
+  await debt.click();
+  await expect(debt).toHaveAttribute("aria-pressed", "true");
+  const flat = board.getByRole("button", { name: /^Квартира \d+/ }).nth(5);
+  const number = (await flat.getAttribute("aria-label"))!.match(/\d+/)![0];
+  await flat.click();
+  await expect(board.getByRole("heading", { name: `Квартира ${number}` })).toBeVisible();
+
+  // the day of an administrator: picking a step shows its action
+  await page.getByRole("tab", { name: /Выезд/ }).click();
+  await expect(page.getByRole("tabpanel").getByRole("heading", { name: "Выселить" })).toBeVisible();
   await page.getByRole("link", { name: "Посмотреть демо" }).click();
   await expect(page).toHaveURL(/\/home$/);
   await expect(page.getByRole("navigation", { name: "Основное меню" }).first()).toBeVisible();

@@ -68,6 +68,13 @@
     to { opacity: 1; transform: translateY(0); }
   }
 
+  /* landing: progress of an autoplaying step (scale, not width: stays on the compositor) */
+  --animate-grow: grow 4.5s linear both;
+  @keyframes grow {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+  }
+
   /* hover cards: a short scale-in from the side they point to */
   --animate-pop: pop 160ms var(--ease-out-expo) both;
   --animate-drift: drift 60s ease-in-out infinite alternate;
